@@ -94,7 +94,7 @@ our circle-fitting step accepted random noise as a breathing pattern. We
 added two checks (the points have to form a ring, and a circle has to fit them
 better than a straight line) plus a separate "is anyone there" measurement.
 Now an empty room reads about 2 dB and a person about 50 dB in our
-simulations. We have 88 automated tests, including tests that check our
+simulations. We have 110 automated tests, including tests that check our
 phone app's math matches our Python version to nine decimal places.
 
 ### 5. What did you learn while participating in the CAC? What was your biggest takeaway?

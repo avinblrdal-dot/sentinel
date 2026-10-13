@@ -6,6 +6,7 @@ import { KeepAwake } from "../audio/wakelock";
 import { CONFIG } from "../dsp/config";
 import { BAND_ORDER, withBand, type BandName } from "../dsp/bands";
 import { validateModel, type SentinelModel } from "../dsp/model";
+import { newCheckState, nextCheckStep, type CheckState } from "../engine/autocheck";
 import { settledReading, updateCalibration, type RoomCalibration } from "../engine/calibration";
 import { SentinelPipeline, type RoomState, type SentinelEvent } from "../engine/pipeline";
 import { newId, RelayClient, type LinkStatus } from "../net/relay";
@@ -39,6 +40,8 @@ const settings = store("sentinel.settings", {
   placement: "shelfA",
   largeText: false,
   band: "standard" as BandName,
+  /** Transmit level, dB; lowered automatically if this phone is audible. */
+  levelDb: 0,
   calibration: null as null | RoomCalibration,
 });
 
@@ -145,15 +148,16 @@ async function start() {
   try {
     app.model = await loadModel();
     const engine = new AudioEngine();
-    app.report = await engine.start(deviceCfg, onSamples);
+    app.report = await engine.start(deviceCfg, onSamples, { levelDb: settings.get().levelDb ?? 0 });
     app.engine = engine;
     app.raw = new Float32Array(Math.round(app.report.sampleRate * 7));
     wire(app.report.sampleRate);
     await app.awake.enable();
     app.error = "";
     note("Sentinel started");
-    // Check the phone by itself once there is enough audio. If the current
-    // band fails, try the next one; keep whichever band worked best.
+    // Check the phone by itself once there is enough audio: band first,
+    // then whether it can be heard.
+    checkState = null;
     scheduleAutoCheck();
   } catch (e) {
     app.error = e instanceof Error && e.name === "NotAllowedError"
@@ -231,32 +235,52 @@ function runCheck() {
   return app.check;
 }
 
-const bandScores = new Map<BandName, number>();
+let checkState: CheckState | null = null;
 
+/**
+ * Check the phone by itself a few seconds after starting, and keep checking
+ * after each change it makes. The decisions are in engine/autocheck.ts.
+ */
 function scheduleAutoCheck() {
+  const s = settings.get();
+  checkState ??= newCheckState(s.band, s.levelDb ?? 0);
   window.setTimeout(() => {
-    if (!app.engine || !app.report || app.rawFilled < app.report.sampleRate * 6) return;
+    if (!app.engine || !app.report || !checkState || app.rawFilled < app.report.sampleRate * 6) return;
     const c = runCheck();
     if (!c) return;
-    const band = settings.get().band;
-    bandScores.set(band, Math.min(c.band.chirpSnrDb, c.band.toneSnrDb));
     if (c.band.quiet) note("the phone's sound is very quiet: turn the volume all the way up", true);
-    if (c.band.verdict !== "pass") {
-      const next = BAND_ORDER.find((b) => !bandScores.has(b));
-      if (next) {
-        note(`signal ${c.band.verdict === "fail" ? "not usable" : "weak"} on the ${band} band, trying the ${next} band`);
-        switchBand(next);
+    const was = settings.get().band;
+    const step = nextCheckStep(checkState, c.band);
+    switch (step.kind) {
+      case "band":
+        note(`signal ${c.band.verdict === "fail" ? "not usable" : "weak"} on the ${was} band, trying the ${step.band} band`);
+        switchBand(step.band);
         scheduleAutoCheck();
-        render();
-        return;
-      }
-      // Every band tried: settle on the best one.
-      const best = [...bandScores.entries()].sort((a, b) => b[1] - a[1])[0][0];
-      if (best !== band) switchBand(best);
-      if (c.band.verdict === "fail" && bandScores.get(best)! <= 6) note("phone check failed on every band: see Check phone", true);
+        break;
+      case "settle":
+        if (step.band !== was) switchBand(step.band);
+        if (c.band.verdict === "fail" && checkState.scores.get(step.band)! <= 6) note("phone check failed on every band: see Check phone", true);
+        break;
+      case "level":
+        setLevel(step.levelDb);
+        note(step.reason === "audible"
+          ? `this phone was making a faint audible sound, so Sentinel turned itself down to ${step.levelDb} dB`
+          : `turning down made the signal too weak, so the sound is back at ${step.levelDb} dB. Someone with sharp hearing may hear this phone faintly`);
+        scheduleAutoCheck();
+        break;
+      case "done":
+        break;
     }
     render();
   }, 8000);
+}
+
+/** Change the transmit level while running; the next check measures it. */
+function setLevel(db: number) {
+  settings.set({ ...settings.get(), levelDb: db });
+  app.engine?.setLevel(db);
+  app.raw.fill(0);
+  app.rawFilled = 0;
 }
 
 /** Change band while running: new transmit signal, fresh pipeline. */
@@ -659,6 +683,8 @@ function finishMeasurement(m: { kind: "empty" | "occupied" | "coverage"; samples
   applyCalibration();
 }
 
+const khz = (hz: number) => +(hz / 1000).toFixed(1);
+
 function checkScreen(): HTMLElement {
   const r = app.report;
   const fmt = (v: boolean | undefined) => (v === undefined ? "unknown" : v ? "ON" : "off");
@@ -687,12 +713,15 @@ function checkScreen(): HTMLElement {
     c ? h("div", { class: "panel" },
       h("div", { class: "panel-head" }, h("span", {}, "Results")),
       h("div", { class: "result" },
-        h("span", {}, "Chirp signal (18-20 kHz)"), h("span", { class: `num verdict-${c.band.verdict}` }, `${c.band.chirpSnrDb.toFixed(1)} dB`),
-        h("span", {}, "Tone (21 kHz)"), h("span", { class: `num verdict-${c.band.verdict}` }, `${c.band.toneSnrDb.toFixed(1)} dB`),
+        h("span", {}, `Chirp signal (${khz(deviceCfg.chirp.f_start_hz)}-${khz(deviceCfg.chirp.f_stop_hz)} kHz)`), h("span", { class: `num verdict-${c.band.verdict}` }, `${c.band.chirpSnrDb.toFixed(1)} dB`),
+        h("span", {}, `Tone (${khz(deviceCfg.tone.f_hz)} kHz)`), h("span", { class: `num verdict-${c.band.verdict}` }, `${c.band.toneSnrDb.toFixed(1)} dB`),
         h("span", {}, "Speaker and microphone"), h("span", { class: `verdict-${c.band.verdict}` }, verdictWord[c.band.verdict]),
         h("span", {}, "Level stays steady"), h("span", { class: `verdict-${c.raw.verdict}` }, c.raw.verdict === "pass" ? "Yes" : `No (drift ${c.raw.drift.toFixed(2)})`),
         h("span", {}, "Signal level"), h("span", { class: `num ${c.band.quiet ? "verdict-fail" : ""}` }, `${c.band.levelDbfs.toFixed(0)} dBFS`),
+        h("span", {}, "Audible sound vs. room"), h("span", { class: `num verdict-${c.band.audible ? "marginal" : "pass"}` }, c.band.audibleDb <= -30 ? "none found" : `${c.band.audibleDb.toFixed(0)} dB`),
+        h("span", {}, "Sound level"), h("span", { class: "num" }, `${settings.get().levelDb ?? 0} dB`),
       ),
+      c.band.audible ? h("p", { class: "notice" }, "This phone's speaker is adding a faint sound people might hear. Sentinel turns itself down when it finds this. If it is still there, try the other band, or another phone.") : null,
       c.band.quiet ? h("p", { class: "notice" }, "The sound is very quiet. Turn the volume all the way up. On some iPhones, Safari plays sound from the small earpiece speaker while the microphone is on; if the check still fails, use an Android phone.") : null,
       ) : null,
     h("div", { class: "panel" },
@@ -703,7 +732,11 @@ function checkScreen(): HTMLElement {
           `${b === "standard" ? "Standard" : "Low"} ${CONFIG.bands[b].chirp.f_start_hz / 1000}–${CONFIG.bands[b].tone.f_hz / 1000} kHz`)),
       ),
     ),
-    h("div", { class: "row" }, h("button", { class: "primary", type: "button", disabled: !app.engine, onclick: run }, "Run check")),
+    h("div", { class: "row" },
+      h("button", { class: "primary", type: "button", disabled: !app.engine, onclick: run }, "Run check"),
+      (settings.get().levelDb ?? 0) !== 0
+        ? h("button", { type: "button", disabled: !app.engine, onclick: () => { setLevel(0); app.check = null; note("sound level reset to full"); render(); } }, "Reset sound level")
+        : null),
     calibrationPanel(),
     coveragePanel(),
   );

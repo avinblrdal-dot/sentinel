@@ -80,6 +80,22 @@ checks that static leakage outside the notch is below −60 dB.
 energy into the audible band as a click. A 10% Tukey taper keeps audible-band
 energy below −60 dB (`test_energy_stays_out_of_the_audible_band`).
 
+**Why the phone listens to itself.** The signal Sentinel *sends* has nothing
+audible in it. A real speaker isn't perfectly linear, though, and its
+distortion mixes the tone and the chirp into a product at
+|21 kHz − 18…20 kHz| = 1–3 kHz, right where hearing is most sensitive. No
+simulator predicts how big that is on a given phone, so the phone measures it
+(`audibility.py`, `audibleLeakDb` in `diagnostics.ts`). Everything the speaker
+adds repeats exactly every 2048 samples, like the signal itself, so averaging
+about 140 consecutive frames keeps it and shrinks the room's own noise
+(talking, a fan) 140-fold. If the repeating audible sound is louder than the
+room's background *at the microphone*, Sentinel turns itself down 6 dB and
+checks again, down to −18 dB. If turning down makes the sonar signal too
+weak, it goes back up one step and stops: a sensor that can't hear a fall is
+worse than a faint sound (`engine/autocheck.ts`). The microphone is a few
+centimeters from the speaker, so a person across the room hears it about
+30 dB quieter than the microphone does; the test is deliberately strict.
+
 ## Breathing
 
 1. **Range profiles.** Circular cross-correlation of each frame with the chirp. The frame repeats, so frame boundaries don't matter. The correlation filter is *whitened and Hann-weighted* (see "what the tests caught").
@@ -97,15 +113,36 @@ alone. Sentinel does not diagnose sleep apnea.
 
 1. **Per-hop spectrum** around the tone, minus a per-bin noise floor. Bins more than 8 dB over the floor count as motion.
 2. **Events.** Hysteresis on total motion energy: start above 6 dB, continue above 3 dB, merge gaps under 0.6 s, split at 8 s.
-3. **Ten features per event**, each with a physical meaning (`features.py`): peak and 90th-percentile speed, duration, rise time, stop time, energy, stillness afterward, direction, acceleration, and variability.
-4. **Classifier.** Standardized features into multinomial logistic regression over six classes. It has about 66 parameters, small enough to train on a few hundred takes, run on an old phone, and inspect.
+3. **Eleven features per event**, each with a physical meaning (`features.py`): peak and 90th-percentile speed, duration, rise time, stop time, energy, stillness afterward, direction, acceleration, and variability from the tone, plus **scene change** from the chirp: how much the room's static echoes differ between the second before the event and the end of the 4 s after it. A fall moves the biggest reflector in the room and leaves it somewhere new; a dog running past leaves the room as it was. It compares magnitudes, not phases, so breathing doesn't count, and if either window is missing it reports "changed" so missing data can never veto an alert.
+4. **Classifier.** Standardized features into multinomial logistic regression over six classes. It has 72 parameters, small enough to train on a few hundred takes, run on an old phone, and inspect.
 5. **Threshold** chosen to catch 95% of falls in cross-validation. A missed fall costs far more than a false alarm, and the 20 s "Did you fall?" countdown lets the person cancel a false alarm.
 6. **Evaluation** holds out one *person* at a time. Shuffled k-fold would put near-identical takes from the same session in both train and test, and inflate the score.
 
-On simulated data the model catches 96% of falls at 98.8% specificity. A
-simple speed threshold manages 80% at 64%. **These are simulator numbers and
+On simulated data the model catches 95% of falls at 97.3% specificity. A
+simple speed threshold manages 78% at 63%. **These are simulator numbers and
 show only that the pipeline works.** The real numbers need
 real-phone testing.
+
+### Stress test
+
+Cross-validation only tests the kinds of takes the model trained on.
+`scripts/stress_test.py` runs the shipped model on harder simulated cases
+it has not seen, each with a 95% confidence interval (`reports/stress.md`):
+
+| Case | Alerts | Wanted |
+|---|---|---|
+| Standard fall | 92% | all |
+| Slow fall (bracing all the way down) | 65% | all |
+| Partial fall (stopped by knees, bed, wall) | 60% | all |
+| Small dog running past a seated person | 3% | none |
+| Sitting down | 0% | none |
+
+The first run found that **a dog set off a fall alert in 27% of takes**: to
+the Doppler features, a fast small dog looks like a fast fall. Two changes
+fixed it: the scene-change feature, and pets in the training data (30% of
+`other` takes). Slow and partial falls are left out of training on purpose,
+so the stress test keeps measuring falls the model has never seen. They are
+the weak spot, and the data protocol now asks for them.
 
 ## Room calibration
 
@@ -161,6 +198,8 @@ known ground truth instead of eyeballing a plot.
 7. **False motion every 42.7 ms.** Analysis windows that straddle the chirp's loop seam see slightly more energy near the tone. The background is *periodic with the chirp*, so a single floor averages the phases and the seam phases trigger. Fix: one noise floor per hop phase (4 phases).
 8. **Breathing pauses were silently discarded.** The pause detector only counted a pause while the rate was confident, but a pause is what destroys rate confidence. Fix: validity means "present and not moving," and motion during a pause *ends* it instead of discarding it.
 9. **A security test that couldn't fail.** The path-traversal test passed because the test server served no files at all. It now serves a real directory with a secret next to it.
+10. **A dog looked like a fall.** See the stress test above.
+11. **A threshold that looked better than it was.** Trained on 50 falls per class, the model's "95% sensitivity" threshold caught only 88% of fresh simulated falls. The threshold is the 5th-percentile fall probability, and with 50 falls that is decided by two or three takes. Doubling the training set brought fresh-data sensitivity to 92%, and the stress report now prints confidence intervals so nobody reads 92% of 60 as exact.
 
 ## Python and TypeScript stay in lockstep
 
@@ -181,7 +220,8 @@ its system breaks.
 - **No real-world validation yet.** Every number above is from a simulator until the team records real data.
 - **Young people falling onto a mat are not older adults falling.** Real falls by older adults are often slower, sideways, or partial. Fall-detection research has the same problem.
 - **Doppler sees only radial motion.** A fall straight across the phone's line of sight shows little speed. Mounting the phone high and angled down helps; a second sensor would help more.
-- **One room, one person.** Two people moving at once, or a pet, can confuse it.
+- **One room, one person.** Two people moving at once can confuse it. Pets are handled in simulation (3% false alerts) but not yet tested with a real pet.
+- **Slow and partial falls are caught less often** (65% and 60% in the stress test). Real recordings of them are the first thing to collect.
 - **Pets can hear 18–21 kHz.** Dogs and cats hear far higher than people. Watch how a pet reacts before using Sentinel in its room.
 - **A web page can be suspended.** It must stay open and in the foreground with the screen on (dimmed is fine). A native app would use background audio. The heartbeat and offline alert exist because this *will* fail sometimes, and silent failure is the worst kind.
 - **The household code is a shared secret, not authentication.** A deployed product needs real accounts, TLS with a real certificate, and encrypted storage.

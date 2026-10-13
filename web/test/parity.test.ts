@@ -2,11 +2,12 @@
 // fixtures from python/scripts/export_fixtures.py. If an algorithm changes,
 // change it in both places and regenerate the fixtures.
 import { describe, expect, it } from "vitest";
+import { audibleLeakDb } from "../src/audio/diagnostics";
 import { CONFIG } from "../src/dsp/config";
 import { derive } from "../src/dsp/derived";
 import { DopplerProcessor } from "../src/dsp/doppler";
 import { segment } from "../src/dsp/events";
-import { eventFeatures } from "../src/dsp/features";
+import { eventFeatures, sceneChangeDb, sceneWindow } from "../src/dsp/features";
 import { predictProba, validateModel } from "../src/dsp/model";
 import { RangeProcessor } from "../src/dsp/ranging";
 import {
@@ -129,7 +130,24 @@ describe("doppler, events, features", () => {
     const spans = segment(f.energy_db, CONFIG, d.hopRate);
     expect(spans.map((s) => [s.start, s.end, s.active])).toEqual(f.spans);
     const ms = { energyDb: f.energy_db, vPos: f.v_pos, vNeg: f.v_neg, eApproach: f.e_approach, eRecede: f.e_recede, hopRate: d.hopRate };
-    spans.forEach((s, i) => expectClose(eventFeatures(ms, s, CONFIG), f.features[i], 1e-9, 1e-12));
+    spans.forEach((s, i) => expectClose(eventFeatures(ms, s, CONFIG, f.scene[i].db), f.features[i], 1e-9, 1e-12));
+  });
+
+  it("scene change across each event", () => {
+    for (const sc of f.scene) {
+      const w = f.frame_ends.map((e: number) => sceneWindow(e, sc.start, sc.decide, d.fs, CONFIG));
+      const idx = (want: string) => w.flatMap((x: string | null, i: number) => (x === want ? [i] : []));
+      expect(idx("before")).toEqual(sc.before_idx);
+      expect(idx("after")).toEqual(sc.after_idx);
+      expect(sceneChangeDb(sc.before, sc.after)).toBeCloseTo(sc.db, 9);
+    }
+  });
+});
+
+describe("audibility", () => {
+  it("audible leakage matches Python", () => {
+    const a = fixture("audibility");
+    expect(audibleLeakDb(a.x, a.n, a.fs)).toBeCloseTo(a.leak_db, 8);
   });
 });
 

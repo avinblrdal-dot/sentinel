@@ -26,8 +26,9 @@ from scipy.io import wavfile
 from .config import Config, load_config
 from .doppler import MotionSeries, motion_series
 from .events import EventSpan, segment
-from .features import event_features
+from .features import event_features, scene_change_db, scene_windows
 from .model import CLASSES
+from .ranging import RangeProcessor, align, find_direct_path
 
 # Takes recorded for other purposes; the activity classifier skips them.
 NON_ACTIVITY_LABELS = {"paced"}
@@ -88,12 +89,37 @@ def pick_event(ms: MotionSeries, spans: list[EventSpan]) -> EventSpan | None:
     return max(spans, key=energy)
 
 
+def echo_magnitudes(x: np.ndarray, cfg: Config, d) -> tuple[np.ndarray, np.ndarray]:
+    """|range profile| at the body lags for every frame, and each frame's end sample."""
+    prof = RangeProcessor(cfg, d).profiles(x)
+    mag = np.abs(align(prof, find_direct_path(prof))[:, d.lags])
+    return mag, (np.arange(len(mag)) + 1) * d.n
+
+
+def span_scene_db(mag: np.ndarray, frame_ends: np.ndarray, span: EventSpan,
+                  n_samples: int, cfg: Config, d) -> float:
+    """scene_change_db for one event, deciding when the app would: end + post_s.
+
+    Hop h's window ends at sample n + h * hop (see doppler.py).
+    """
+    post = int(round(cfg["events"]["post_s"] * d.hop_rate))
+    start = d.n + span.start * d.hop
+    decide = min(d.n + (span.end + post) * d.hop, n_samples)
+    before, after = scene_windows(frame_ends, start, decide, d.fs, cfg)
+    if not before.any() or not after.any():
+        return scene_change_db(None, None)
+    return scene_change_db(mag[before].mean(axis=0), mag[after].mean(axis=0))
+
+
 def analyze_take(x: np.ndarray, fs: float, cfg: Config):
     d = cfg.derive(fs)
     ms = motion_series(x, cfg, d)
     spans = segment(ms.energy_db, cfg, d.hop_rate)
     span = pick_event(ms, spans)
-    feats = event_features(ms, span, cfg) if span else None
+    feats = None
+    if span:
+        mag, ends = echo_magnitudes(x, cfg, d)
+        feats = event_features(ms, span, cfg, span_scene_db(mag, ends, span, len(x), cfg, d))
     return ms, spans, span, feats
 
 

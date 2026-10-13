@@ -1,6 +1,6 @@
 """Laptop feasibility checks, run before anything else. Same DSP as the app.
 
-    python scripts/feasibility.py band       # can this device emit/hear the band?
+    python scripts/feasibility.py band       # can this device emit/hear the band? can people hear it?
     python scripts/feasibility.py raw        # is the OS adjusting levels (AGC)?
     python scripts/feasibility.py breathing  # 35 s: breathe 20 s, hold 10 s
     python scripts/feasibility.py motion     # 10 s: stand still 3 s, then wave/sit/walk
@@ -14,6 +14,7 @@ import numpy as np
 import sounddevice as sd
 
 from sentinel import load_config
+from sentinel.audibility import LEAK_FLOOR_DB, audible_leak_db
 from sentinel.dataset import analyze_take
 from sentinel.ranging import RangeProcessor, align, find_direct_path
 from sentinel.respiration import analyze_window, displacement, moving_rms
@@ -33,13 +34,17 @@ def band():
     cfg, d, rec = run(2.0)
     spec = np.abs(np.fft.rfft(rec * np.hanning(len(rec)))) ** 2
     f = np.fft.rfftfreq(len(rec), 1 / d.fs)
-    chirp = spec[(f >= 18000) & (f <= 20000)].mean()
+    chirp = spec[(f >= cfg["chirp"]["f_start_hz"]) & (f <= cfg["chirp"]["f_stop_hz"])].mean()
     tone = spec[np.abs(f - d.tone_hz) < 5].max()
     ref = spec[(f >= 14000) & (f < 17000)].mean()
     for name, v in (("chirp band", chirp), ("tone", tone)):
         snr = 10 * np.log10(v / ref)
         verdict = "PASS" if snr > 15 else "MARGINAL" if snr > 6 else "FAIL"
         print(f"{name:10s} {snr:6.1f} dB above 14-17 kHz floor  {verdict}")
+    # Skip the first 0.25 s, while the speaker and capture settle.
+    leak = audible_leak_db(rec[int(0.25 * d.fs):], d.n, d.fs)
+    shown = "none found" if leak <= LEAK_FLOOR_DB else f"{leak:.1f} dB over the room"
+    print(f"{'audible':10s} {shown}  {'LOUDER THAN THE ROOM: turn down' if leak > 0 else 'ok'}")
 
 
 def raw():

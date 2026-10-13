@@ -35,14 +35,18 @@ to keep someone from getting hurt or to keep the evaluation from lying.
 
 | Class | What it is | Variations to cover |
 |---|---|---|
-| `fall` | Fall onto the mat from standing | Forward, backward, sideways; toward, away from, and across the phone; fast and slow; knees buckling first |
+| `fall` | Fall onto the mat from standing | Forward, backward, sideways; toward, away from, and across the phone; fast and slow; knees buckling first; **partial falls** that stop on the knees or against the bed (the stress test's weakest case) |
 | `sit` | Sit down into a chair | Different chairs, fast and slow |
 | `stand` | Stand up from a chair | Same chairs |
 | `lie` | Lie down on a bed or the mat | Slowly, as at bedtime |
 | `walk` | Walk past or toward the phone | Different distances and speeds |
-| `other` | Things that might look like a fall | Waving arms, dropping a pillow, bending to pick something up, sitting down hard |
+| `other` | Things that might look like a fall | Waving arms, dropping a pillow, bending to pick something up, sitting down hard; **a pet running through** while the person sits still (one session only, with the pet; see below) |
 
-`other` matters more than it looks. It's where false alarms come from.
+`other` matters more than it looks. It's where false alarms come from. Pets are
+the exception to "clear the room": if anyone on the team has a dog or cat, do
+one `other` session where it runs past while the person stays seated. In
+simulation, a dog set off a fall alert in 27% of takes until pets were part of
+the training data (`reports/stress.md`).
 
 **Targets:** at least 3 people × 2 placements × 6 classes × 12 takes. More
 falls and more `other` are always better.

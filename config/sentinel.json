@@ -73,7 +73,10 @@
     "merge_gap_s": 0.6,
     "post_s": 4.0,
     "max_len_s": 8.0,
-    "still_db": 3.0
+    "still_db": 3.0,
+    "scene_gap_s": 0.5,
+    "scene_before_s": 1.0,
+    "scene_after_s": 1.0
   },
   "alerts": {
     "fall_probability": 0.5,

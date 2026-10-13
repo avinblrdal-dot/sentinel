@@ -54,7 +54,7 @@ python/sentinel/          reference signal processing and training
   ranging.py              range profiles, sidelobe-weighted correlation
   respiration.py          bin choice, circle fit, rate, pause detection
   doppler.py              motion from the tone's Doppler shift
-  events.py, features.py  motion events and their 10 features
+  events.py, features.py  motion events and their 11 features
   model.py                classifier, leave-one-person-out evaluation
   synth.py, dataset.py    simulated activities; reading recorded takes
 python/scripts/           feasibility, training, analysis, fixtures

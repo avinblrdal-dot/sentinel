@@ -3,7 +3,7 @@ import { CONFIG } from "../src/dsp/config";
 import { validateModel } from "../src/dsp/model";
 import { SentinelPipeline, type RoomState, type SentinelEvent } from "../src/engine/pipeline";
 import modelJson from "../public/model.json";
-import { breathingAt, moverAt, simulate, staticAt } from "./sim";
+import { breathingAt, moverAt, passerAt, simulate, staticAt } from "./sim";
 
 function run(pipe: SentinelPipeline, audio: Float32Array, chunk = 512) {
   const states: RoomState[] = [];
@@ -52,6 +52,20 @@ describe("SentinelPipeline", () => {
     expect(Math.abs(e.t - 3.0)).toBeLessThan(0.3);
     expect(e.features.peak_speed).toBeGreaterThan(1.2);
     expect(Object.values(e.probabilities).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    // The body ended up somewhere new, and the pipeline measured it (0 dB
+    // would mean the before/after windows were missing).
+    expect(e.features.scene_change_db).toBeLessThan(0);
+    expect(e.features.scene_change_db).toBeGreaterThan(-30);
+  });
+
+  it("sees that something which ran through and left did not change the room", () => {
+    const pipe = new SentinelPipeline(CONFIG, 48000, validateModel(modelJson));
+    const sitter = staticAt(1.6, 0.06);
+    const dog = passerAt(3.2, 2.0, 3.0, 0.8, 0.01);
+    const { events } = run(pipe, simulate(pipe.d, 11, [...clutter, sitter, dog], { latency: 300, seed: 8 }));
+    const motion = events.filter((e) => e.type === "activity" || e.type === "fall_suspected") as Extract<SentinelEvent, { type: "activity" | "fall_suspected" }>[];
+    expect(motion.length).toBeGreaterThan(0);
+    for (const e of motion) expect(e.features.scene_change_db).toBeLessThan(-30);
   });
 });
 

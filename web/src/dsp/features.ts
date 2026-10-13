@@ -5,7 +5,10 @@ import type { EventSpan } from "./events";
 export const FEATURE_NAMES = [
   "peak_speed", "p90_speed", "duration_s", "rise_time_s", "stop_time_s",
   "max_energy_db", "post_stillness", "approach_fraction", "peak_accel", "speed_std",
+  "scene_change_db",
 ] as const;
+
+export const SCENE_FLOOR_DB = -50;
 
 export interface MotionSeries {
   energyDb: ArrayLike<number>;
@@ -34,7 +37,37 @@ export function percentileLinear(x: ArrayLike<number>, p: number): number {
   return s[lo] + (s[hi] - s[lo]) * (pos - lo);
 }
 
-export function eventFeatures(ms: MotionSeries, span: EventSpan, cfg: SentinelConfig): Float64Array {
+/**
+ * Which frames count as "before" and "after" an event, by the sample index
+ * one past each frame's end. See scene_windows in features.py.
+ */
+export function sceneWindow(frameEnd: number, startSample: number, decideSample: number, fs: number, cfg: SentinelConfig): "before" | "after" | null {
+  const ev = cfg.events;
+  const hi = startSample - ev.scene_gap_s * fs;
+  const lo = hi - ev.scene_before_s * fs;
+  if (frameEnd >= lo && frameEnd <= hi) return "before";
+  if (frameEnd > decideSample - ev.scene_after_s * fs && frameEnd <= decideSample) return "after";
+  return null;
+}
+
+/**
+ * Relative change of the mean echo magnitude per range bin, in dB. Missing
+ * data returns 0 dB ("assume it changed") so it can never veto a fall alert.
+ */
+export function sceneChangeDb(before: ArrayLike<number> | null, after: ArrayLike<number> | null): number {
+  if (!before || !after || before.length === 0) return 0;
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < before.length; i++) {
+    num += (after[i] - before[i]) ** 2;
+    den += before[i] ** 2;
+  }
+  if (den <= 0) return 0;
+  if (num <= 0) return SCENE_FLOOR_DB;
+  return Math.max(10 * Math.log10(num / den), SCENE_FLOOR_DB);
+}
+
+export function eventFeatures(ms: MotionSeries, span: EventSpan, cfg: SentinelConfig, sceneDb = 0): Float64Array {
   const ev = cfg.events;
   const rate = ms.hopRate;
   const n = ms.energyDb.length;
@@ -100,5 +133,5 @@ export function eventFeatures(ms: MotionSeries, span: EventSpan, cfg: SentinelCo
   for (const v of seg) varSum += (v - mean) ** 2;
   const std = seg.length ? Math.sqrt(varSum / seg.length) : 0;
 
-  return Float64Array.from([peak, p90, duration, rise, stop, maxE, still, approach, accel, std]);
+  return Float64Array.from([peak, p90, duration, rise, stop, maxE, still, approach, accel, std, sceneDb]);
 }

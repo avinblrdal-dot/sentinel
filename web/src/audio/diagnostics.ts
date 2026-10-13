@@ -12,11 +12,20 @@ export interface BandResult {
   levelDbfs: number;
   /** The signal is there but very weak: volume down, or an iPhone earpiece. */
   quiet: boolean;
+  /** Sentinel's own audible-band sound over the room's noise, dB. See audibleLeakDb. */
+  audibleDb: number;
+  /** Louder than the room at the microphone: turn the transmit level down. */
+  audible: boolean;
   verdict: "pass" | "marginal" | "fail";
 }
 
 /** Below this the speaker is almost certainly not the loudspeaker at full volume. */
 export const QUIET_DBFS = -50;
+
+export const AUDIBLE_BAND_HZ: [number, number] = [150, 10000];
+export const LEAK_FLOOR_DB = -30;
+/** Sentinel's audible sound is louder than the room's own noise, at the microphone. */
+export const AUDIBLE_DB = 0;
 
 export interface RawResult {
   drift: number;
@@ -61,7 +70,54 @@ export function bandTest(samples: Float32Array, fs: number, cfg: SentinelConfig)
   }
   const rms = Math.sqrt((2 * bandPower) / (n * n * 0.375));
   const levelDbfs = 20 * Math.log10(rms + 1e-12);
-  return { chirpSnrDb, toneSnrDb, levelDbfs, quiet: levelDbfs < QUIET_DBFS, verdict: verdictOf(worst) };
+  const audibleDb = audibleLeakDb(samples, d.n, fs);
+  return {
+    chirpSnrDb, toneSnrDb, levelDbfs, quiet: levelDbfs < QUIET_DBFS,
+    audibleDb, audible: audibleDb > AUDIBLE_DB, verdict: verdictOf(worst),
+  };
+}
+
+/**
+ * Can people hear Sentinel? Mirrors python/sentinel/audibility.py, which
+ * explains it. In short: whatever the speaker adds to the transmit signal
+ * (intermodulation lands at 1-3 kHz) repeats every n samples, so averaging
+ * frames separates it from the room's noise. Returns periodic audible-band
+ * power over the room's noise in that band, in dB.
+ */
+export function audibleLeakDb(x: ArrayLike<number>, n: number, fs: number, band = AUDIBLE_BAND_HZ): number {
+  const k = Math.floor(x.length / n);
+  if (k < 2) throw new Error("need at least two frames");
+  const lo = Math.ceil((band[0] * n) / fs);
+  const hi = Math.floor((band[1] * n) / fs);
+  const width = hi - lo + 1;
+  const sumRe = new Float64Array(width);
+  const sumIm = new Float64Array(width);
+  const re = new Float64Array(n);
+  const im = new Float64Array(n);
+  const plan = fftPlan(n);
+  const offset = x.length - k * n;
+  let each = 0;
+  for (let f = 0; f < k; f++) {
+    for (let i = 0; i < n; i++) {
+      re[i] = x[offset + f * n + i];
+      im[i] = 0;
+    }
+    plan.forward(re, im);
+    for (let b = 0; b < width; b++) {
+      const r = re[lo + b];
+      const m = im[lo + b];
+      each += r * r + m * m;
+      sumRe[b] += r;
+      sumIm[b] += m;
+    }
+  }
+  each /= k;
+  let mean = 0;
+  for (let b = 0; b < width; b++) mean += (sumRe[b] / k) ** 2 + (sumIm[b] / k) ** 2;
+  const noise = Math.max(((each - mean) * k) / (k - 1), 1e-30);
+  const periodic = mean - noise / k;
+  if (periodic <= 0) return LEAK_FLOOR_DB;
+  return Math.max(10 * Math.log10(periodic / noise), LEAK_FLOOR_DB);
 }
 
 /** Is something adjusting the capture level over time (AGC)? */

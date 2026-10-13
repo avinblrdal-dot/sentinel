@@ -53,3 +53,14 @@ export function breathingAt(r0: number, bpm: number, ampM: number, sigma: number
 export function moverAt(r0: number, speed: number, t0: number, t1: number, sigma: number): SimScatterer {
   return { sigma, r: (t) => r0 + speed * (Math.min(Math.max(t, t0), t1) - t0) };
 }
+
+/** Something that runs in toward the phone and back out, ending where it began. */
+export function passerAt(r0: number, speed: number, t0: number, turnS: number, sigma: number): SimScatterer {
+  return {
+    sigma,
+    r: (t) => {
+      const u = Math.min(Math.max(t - t0, 0), 2 * turnS);
+      return r0 - speed * (u <= turnS ? u : 2 * turnS - u);
+    },
+  };
+}

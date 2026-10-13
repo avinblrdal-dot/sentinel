@@ -26,9 +26,12 @@ export class AudioEngine {
   private tx: AudioBufferSourceNode | null = null;
   private txGain: GainNode | null = null;
   private node: AudioWorkletNode | null = null;
+  /** Transmit level relative to full scale, dB. Lowered if Sentinel is audible. */
+  private levelDb = 0;
 
   /** Must be called from a user gesture (a tap) on iOS. */
-  async start(cfg: SentinelConfig, onSamples: (x: Float32Array) => void, opts: { transmit?: boolean } = {}): Promise<CaptureReport> {
+  async start(cfg: SentinelConfig, onSamples: (x: Float32Array) => void, opts: { transmit?: boolean; levelDb?: number } = {}): Promise<CaptureReport> {
+    this.levelDb = opts.levelDb ?? 0;
     // Safari 16.4+: declare that we play and record at the same time.
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (session) {
@@ -96,6 +99,12 @@ export class AudioEngine {
     this.startTransmit(cfg);
   }
 
+  /** Change the transmit level without restarting anything. */
+  setLevel(db: number) {
+    this.levelDb = db;
+    if (this.txGain && this.ctx) this.txGain.gain.setTargetAtTime(10 ** (db / 20), this.ctx.currentTime, 0.05);
+  }
+
   private startTransmit(cfg: SentinelConfig) {
     const ctx = this.ctx!;
     const d = derive(cfg, ctx.sampleRate);
@@ -106,7 +115,7 @@ export class AudioEngine {
     src.buffer = buf;
     src.loop = true;
     this.txGain = ctx.createGain();
-    this.txGain.gain.value = 1;
+    this.txGain.gain.value = 10 ** (this.levelDb / 20);
     src.connect(this.txGain).connect(ctx.destination);
     src.start();
     this.tx = src;

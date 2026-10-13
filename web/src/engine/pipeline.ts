@@ -11,7 +11,7 @@ import type { SentinelConfig } from "../dsp/config";
 import { derive, type Derived } from "../dsp/derived";
 import { DopplerProcessor, type HopMotion } from "../dsp/doppler";
 import { EventSegmenter, type EventSpan } from "../dsp/events";
-import { eventFeatures, FEATURE_NAMES } from "../dsp/features";
+import { eventFeatures, FEATURE_NAMES, sceneChangeDb, sceneWindow } from "../dsp/features";
 import { predictProba, type SentinelModel } from "../dsp/model";
 import { DirectPathFinder, RangeProcessor } from "../dsp/ranging";
 import {
@@ -99,6 +99,13 @@ export class SentinelPipeline {
   private zr: Float64Array;
   private zi: Float64Array;
 
+  // Echo magnitude at each body lag, per frame, with the frame's end sample:
+  // what scene_change_db compares before and after an event. Long enough to
+  // reach from before the longest event to the end of its post window.
+  private readonly sceneMag: Float64Array;
+  private readonly sceneEnd: Float64Array;
+  private sceneCount = 0;
+
   // Doppler history for features: plain arrays trimmed from the front.
   private hopBase = 0;
   private hops = 0;
@@ -136,6 +143,9 @@ export class SentinelPipeline {
     const ev = cfg.events;
     this.postHops = Math.round(ev.post_s * d.hopRate);
     this.keepHops = Math.round((ev.max_len_s + ev.post_s + 4) * d.hopRate);
+    const sceneFrames = Math.ceil((ev.scene_gap_s + ev.scene_before_s + ev.max_len_s + ev.post_s + 1) * d.frameRate);
+    this.sceneMag = new Float64Array(sceneFrames * d.lags.length);
+    this.sceneEnd = new Float64Array(sceneFrames);
   }
 
   setModel(model: SentinelModel | null) {
@@ -193,9 +203,12 @@ export class SentinelPipeline {
       return;
     }
     const slot = this.history.count % this.history.capacity;
+    const sceneSlot = this.sceneCount++ % this.sceneEnd.length;
+    this.sceneEnd[sceneSlot] = this.samples;
     for (let j = 0; j < d.lags.length; j++) {
       const idx = (this.directLag + d.lags[j]) % d.n;
       this.history.push(j, slot, p.re[idx], p.im[idx]);
+      this.sceneMag[sceneSlot * d.lags.length + j] = Math.hypot(p.re[idx], p.im[idx]);
     }
     this.history.count++;
     this.framesSinceUpdate++;
@@ -296,10 +309,37 @@ export class SentinelPipeline {
     return this.hops - this.lastMotionHop < this.d.hopRate * 1.0;
   }
 
+  /** scene_change_db for an event; mirrors span_scene_db in dataset.py. */
+  private sceneDb(span: EventSpan): number {
+    const d = this.d;
+    const lags = d.lags.length;
+    const start = d.n + span.start * d.hop;
+    const decide = d.n + (span.end + this.postHops) * d.hop;
+    const before = new Float64Array(lags);
+    const after = new Float64Array(lags);
+    let nb = 0;
+    let na = 0;
+    const filled = Math.min(this.sceneCount, this.sceneEnd.length);
+    for (let k = 0; k < filled; k++) {
+      const w = sceneWindow(this.sceneEnd[k], start, decide, d.fs, this.cfg);
+      if (!w) continue;
+      const acc = w === "before" ? before : after;
+      for (let j = 0; j < lags; j++) acc[j] += this.sceneMag[k * lags + j];
+      if (w === "before") nb++;
+      else na++;
+    }
+    if (nb === 0 || na === 0) return sceneChangeDb(null, null);
+    for (let j = 0; j < lags; j++) {
+      before[j] /= nb;
+      after[j] /= na;
+    }
+    return sceneChangeDb(before, after);
+  }
+
   private classify(span: EventSpan) {
     const rel = { start: span.start - this.hopBase, end: span.end - this.hopBase, active: span.active };
     const series = { ...this.hist, hopRate: this.d.hopRate };
-    const x = eventFeatures(series, rel, this.cfg);
+    const x = eventFeatures(series, rel, this.cfg, this.sceneDb(span));
     const features = Object.fromEntries(FEATURE_NAMES.map((n, i) => [n, x[i]]));
     const t = span.start / this.d.hopRate;
     if (!this.model) {

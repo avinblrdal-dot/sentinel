@@ -36,19 +36,48 @@ def _unit(theta: float) -> np.ndarray:
     return np.array([np.cos(theta), np.sin(theta), 0.0])
 
 
-def _topple_angle(t_grid: np.ndarray, g_eff: float, height: float, theta0: float) -> np.ndarray:
-    """Integrate the rod equation on t_grid (starting at t_grid[0]=0)."""
+def _topple_angle(t_grid: np.ndarray, g_eff: float, height: float, theta0: float,
+                  theta_max: float = np.pi / 2) -> np.ndarray:
+    """Integrate the rod equation on t_grid (starting at t_grid[0]=0).
+
+    theta_max < pi/2 models a partial fall that is stopped part way, by the
+    knees, a bed, or a wall.
+    """
     theta = np.empty_like(t_grid)
     th, om = theta0, 0.0
     dt = t_grid[1] - t_grid[0]
     k = 3.0 * g_eff / (2.0 * height)
     for i in range(len(t_grid)):
         theta[i] = th
-        if th < np.pi / 2:
+        if th < theta_max:
             # semi-implicit Euler: stable and plenty accurate at 1 ms steps
             om += k * np.sin(th) * dt
-            th = min(th + om * dt, np.pi / 2)
+            th = min(th + om * dt, theta_max)
     return theta
+
+
+# Harder variants. Each maps to a class. scripts/stress_test.py tests on all
+# of them; the training set includes only those in TRAINING_MIX.
+VARIANTS = {
+    "slow_fall": "fall",      # an older adult going down slowly, bracing all the way
+    "partial_fall": "fall",   # stopped part way: onto the knees, a bed, a wall
+    "pet": "other",           # a small dog running through the room
+}
+
+# Pets were added after the first stress test: trained without them, a dog
+# running past raised a fall alert in 27% of takes. Partial and slow falls are
+# deliberately left out so the stress test keeps measuring how the model
+# handles falls it has not seen.
+TRAINING_MIX = {"other": (("other", 0.7), ("pet", 0.3))}
+
+
+def training_variant(label: str, rng: np.random.Generator) -> str:
+    """Which variant to simulate for one training take of class `label`."""
+    mix = TRAINING_MIX.get(label)
+    if not mix:
+        return label
+    names, weights = zip(*mix)
+    return names[int(rng.choice(len(names), p=np.array(weights) / sum(weights)))]
 
 
 def body_points(label: str, rng: np.random.Generator, base: np.ndarray, t0: float):
@@ -59,12 +88,16 @@ def body_points(label: str, rng: np.random.Generator, base: np.ndarray, t0: floa
     frac = {"head": 0.93, "torso": 0.68, "hips": 0.52, "knees": 0.28}
     sig = {"head": 0.010, "torso": 0.040, "hips": 0.025, "knees": 0.012}
 
-    if label == "fall":
-        g_eff = rng.uniform(0.3, 0.6) * G
+    if label in ("fall", "slow_fall", "partial_fall"):
+        if label == "slow_fall":
+            g_eff = rng.uniform(0.12, 0.25) * G
+        else:
+            g_eff = rng.uniform(0.3, 0.6) * G
         theta0 = rng.uniform(0.05, 0.15)
-        crumple = rng.uniform() < 0.4
+        crumple = rng.uniform() < (0.8 if label == "partial_fall" else 0.4)
+        theta_max = rng.uniform(np.pi / 5, np.pi / 3) if label == "partial_fall" else np.pi / 2
         grid = np.arange(0.0, 6.0, 0.001)
-        theta = _topple_angle(grid, g_eff, height, theta0)
+        theta = _topple_angle(grid, g_eff, height, theta0, theta_max)
 
         def make(name):
             f = frac[name]
@@ -155,6 +188,21 @@ def body_points(label: str, rng: np.random.Generator, base: np.ndarray, t0: floa
             return base[None, :] + s[:, None] * side[None, :] + np.array([0, 0, 1.4])[None, :]
         return pts + [(hand, 0.012)]
 
+    if label == "pet":
+        # The person sits still (breathing) while a small dog crosses the room.
+        speed = rng.uniform(1.2, 3.0)
+        dur = rng.uniform(1.0, 2.5)
+        heading = _unit(rng.uniform(0, 2 * np.pi))
+        start = base + np.array([rng.uniform(-1, 1), rng.uniform(-1, 1), 0.0])
+        sitting = [(lambda t, k=k: np.broadcast_to(base + np.array([0, 0, frac[k] * height * 0.6]), (len(t), 3)), sig[k])
+                   for k in ("head", "torso", "hips")]
+
+        def dog(t):
+            tau = np.clip(t - t0, 0, dur)
+            bounce = 0.04 * np.abs(np.sin(2 * np.pi * 3.0 * tau))
+            return start[None, :] + (speed * tau)[:, None] * heading[None, :] + np.column_stack([0 * tau, 0 * tau, 0.3 + bounce])
+        return sitting + [(dog, rng.uniform(0.004, 0.01))]
+
     raise ValueError(label)
 
 
@@ -173,7 +221,7 @@ def make_take(label: str, cfg: Config, d: Derived, rng: np.random.Generator, dur
                   latency_samples=rng.uniform(0, 5000),
                   noise_std=rng.uniform(1e-4, 4e-4),
                   seed=int(rng.integers(1 << 31)))
-    meta = {"label": label, "person": f"S{rng.integers(1, 6)}", "placement": "sim",
+    meta = {"label": VARIANTS.get(label, label), "variant": label, "person": f"S{rng.integers(1, 6)}", "placement": "sim",
             "device": "simulator", "synthetic": True, "config_version": cfg["version"],
             "fs": d.fs, "cue_s": t0}
     return rx, meta

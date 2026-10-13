@@ -1,7 +1,7 @@
 """Per-event features for the activity classifier.
 
-Ten numbers per event, chosen because each corresponds to something physical
-that differs between a fall and the things that look like one:
+Eleven numbers per event, chosen because each corresponds to something
+physical that differs between a fall and the things that look like one:
 
   peak_speed        falls are fast (1.5-3 m/s); sitting is ~0.5-1 m/s
   p90_speed         robust version of the above
@@ -13,9 +13,13 @@ that differs between a fall and the things that look like one:
   approach_fraction direction of motion relative to the phone
   peak_accel        derivative of speed; impacts produce large values
   speed_std         variability; walking is periodic, a fall is one sweep
+  scene_change_db   how much the room's static echoes changed across the
+                    event. A fall moves the biggest reflector in the room
+                    and leaves it there; a pet running through does not
 
-Everything is computed from MotionSeries with plain arithmetic (median of
-three, linear-interpolated percentile, central differences) that the
+The first ten come from MotionSeries (the Doppler tone); the last from the
+range profiles (the chirp). All use plain arithmetic (median of three,
+linear-interpolated percentile, central differences, sums) that the
 TypeScript port reproduces exactly.
 """
 
@@ -30,7 +34,12 @@ from .events import EventSpan
 FEATURE_NAMES = [
     "peak_speed", "p90_speed", "duration_s", "rise_time_s", "stop_time_s",
     "max_energy_db", "post_stillness", "approach_fraction", "peak_accel", "speed_std",
+    "scene_change_db",
 ]
+
+# A change this small or smaller is "nothing changed"; flooring keeps one
+# perfectly static simulated room from becoming an outlier in the model.
+SCENE_FLOOR_DB = -50.0
 
 
 def median3(x: np.ndarray) -> np.ndarray:
@@ -56,7 +65,45 @@ def percentile_linear(x: np.ndarray, p: float) -> float:
     return float(s[lo] + (s[hi] - s[lo]) * (pos - lo))
 
 
-def event_features(ms: MotionSeries, span: EventSpan, cfg: Config) -> np.ndarray:
+def scene_windows(frame_ends: np.ndarray, start_sample: int, decide_sample: int,
+                  fs: float, cfg: Config) -> tuple[np.ndarray, np.ndarray]:
+    """Which range-profile frames count as "before" and "after" an event.
+
+    frame_ends holds the sample index one past the end of each frame. Before
+    is scene_before_s of frames ending scene_gap_s ahead of the event's first
+    hop (the gap skips motion too weak to start the event). After is the last
+    scene_after_s of frames up to decide_sample, the moment the event is
+    classified, which is the end of the post-event window.
+    """
+    ev = cfg["events"]
+    hi = start_sample - ev["scene_gap_s"] * fs
+    lo = hi - ev["scene_before_s"] * fs
+    before = (frame_ends >= lo) & (frame_ends <= hi)
+    after = (frame_ends > decide_sample - ev["scene_after_s"] * fs) & (frame_ends <= decide_sample)
+    return before, after
+
+
+def scene_change_db(before: np.ndarray | None, after: np.ndarray | None) -> float:
+    """Relative change of the mean echo magnitude per range bin, in dB.
+
+    0 dB means the change is as large as the room's whole echo. Magnitudes,
+    not complex values, so breathing (a phase change) and slow phase drift do
+    not count. Missing data returns 0 dB, "assume it changed", so a lack of
+    evidence can never veto a fall alert.
+    """
+    if before is None or after is None or len(before) == 0:
+        return 0.0
+    num = float(np.sum((np.asarray(after) - np.asarray(before)) ** 2))
+    den = float(np.sum(np.asarray(before) ** 2))
+    if den <= 0.0:
+        return 0.0
+    if num <= 0.0:
+        return SCENE_FLOOR_DB
+    return max(10.0 * np.log10(num / den), SCENE_FLOOR_DB)
+
+
+def event_features(ms: MotionSeries, span: EventSpan, cfg: Config,
+                   scene_db: float = 0.0) -> np.ndarray:
     ev = cfg["events"]
     rate = ms.hop_rate
     n = len(ms)
@@ -99,4 +146,4 @@ def event_features(ms: MotionSeries, span: EventSpan, cfg: Config) -> np.ndarray
             accel = max(accel, (speed[b] - speed[a]) * rate / (b - a))
 
     std = float(np.std(seg)) if len(seg) else 0.0
-    return np.array([peak, p90, duration, rise, stop, max_e, still, approach, accel, std])
+    return np.array([peak, p90, duration, rise, stop, max_e, still, approach, accel, std, scene_db])

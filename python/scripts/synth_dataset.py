@@ -15,7 +15,7 @@ import numpy as np
 from sentinel import load_config
 from sentinel.dataset import write_wav
 from sentinel.model import CLASSES
-from sentinel.synth import make_take
+from sentinel.synth import make_take, training_variant
 
 
 def main():
@@ -33,8 +33,9 @@ def main():
     rng = np.random.default_rng(args.seed)
     for label in CLASSES:
         for i in range(args.per_class):
-            rx, meta = make_take(label, cfg, d, rng)
-            name = f"{meta['person']}_sim_{label}_{i:03d}"
+            variant = training_variant(label, rng)
+            rx, meta = make_take(variant, cfg, d, rng)
+            name = f"{meta['person']}_sim_{variant}_{i:03d}"
             write_wav(out / f"{name}.wav", d.fs, rx)
             (out / f"{name}.json").write_text(json.dumps(meta, indent=1))
         print(f"{label}: {args.per_class} takes")

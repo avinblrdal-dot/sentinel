@@ -26,8 +26,8 @@ test-server: ## relay server tests
 fixtures: ## regenerate Python->TypeScript parity fixtures
 	cd python && $(PY) scripts/export_fixtures.py
 
-synth: ## generate a synthetic training set (about 500 MB, regenerable)
-	cd python && $(PY) scripts/synth_dataset.py --out ../data/synthetic --per-class 50
+synth: ## generate a synthetic training set (about 1 GB, regenerable)
+	cd python && $(PY) scripts/synth_dataset.py --out ../data/synthetic --per-class 100
 
 train-synth: synth ## train the bootstrap model on synthetic data
 	cd python && $(PY) scripts/train.py --data ../data/synthetic --out ../web/public/model.json --report ../reports/classifier-synthetic.md

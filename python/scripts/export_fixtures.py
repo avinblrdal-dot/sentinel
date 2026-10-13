@@ -14,9 +14,11 @@ from pathlib import Path
 import numpy as np
 
 from sentinel import load_config
+from sentinel.audibility import audible_leak_db
 from sentinel.doppler import DopplerProcessor, motion_series
 from sentinel.events import segment
-from sentinel.features import event_features
+from sentinel.dataset import echo_magnitudes
+from sentinel.features import FEATURE_NAMES, event_features, scene_change_db, scene_windows
 from sentinel.model import load_model, predict_proba
 from sentinel.ranging import RangeProcessor, align, find_direct_path
 from sentinel.respiration import (
@@ -24,7 +26,7 @@ from sentinel.respiration import (
 )
 from sentinel.simulate import Scatterer, breathing_point, simulate, static_point
 from sentinel.synth import make_take
-from sentinel.waveform import tx_frame
+from sentinel.waveform import tx_continuous, tx_frame
 
 
 def cplx(z):
@@ -104,7 +106,18 @@ def main():
     power = proc.batch_band_power(rxf)
     ms = motion_series(rxf, cfg, d)
     spans = segment(ms.energy_db, cfg, d.hop_rate)
-    feats = [event_features(ms, s, cfg).tolist() for s in spans]
+    mag, ends = echo_magnitudes(rxf, cfg, d)
+    post = int(round(cfg["events"]["post_s"] * d.hop_rate))
+    scene, feats = [], []
+    for s in spans:
+        start, decide = d.n + s.start * d.hop, min(d.n + (s.end + post) * d.hop, len(rxf))
+        before, after = scene_windows(ends, start, decide, d.fs, cfg)
+        mb, ma = mag[before].mean(axis=0), mag[after].mean(axis=0)
+        db = scene_change_db(mb, ma)
+        scene.append({"start": start, "decide": decide,
+                      "before_idx": np.nonzero(before)[0].tolist(), "after_idx": np.nonzero(after)[0].tolist(),
+                      "before": mb.tolist(), "after": ma.tolist(), "db": db})
+        feats.append(event_features(ms, s, cfg, db).tolist())
     dop = {
         "segment": rxf[d.hop * 100: d.hop * 100 + d.n].tolist(),
         "segment_power": power[100].tolist(),
@@ -113,15 +126,23 @@ def main():
         "e_approach": ms.e_approach.tolist(), "e_recede": ms.e_recede.tolist(),
         "valid": ms.valid.tolist(),
         "spans": [[s.start, s.end, s.active] for s in spans],
+        "frame_ends": ends.tolist(), "scene": scene,
         "features": feats,
     }
 
     model = load_model(args.model)
-    x = np.array(feats) if feats else np.zeros((1, 10))
-    probe = np.vstack([x, np.random.default_rng(0).normal(0, 2, (5, 10))])
+    k = len(FEATURE_NAMES)
+    x = np.array(feats) if feats else np.zeros((1, k))
+    probe = np.vstack([x, np.random.default_rng(0).normal(0, 2, (5, k))])
     mdl = {"x": probe.tolist(), "proba": predict_proba(model, probe).tolist()}
 
-    for name, obj in (("derived", derived), ("waveform", {"frame": frame.tolist(), "chirp": chirp.tolist()}),
+    # Audible leakage: half a second through a slightly nonlinear speaker.
+    t = np.arange(int(0.5 * d.fs)) / d.fs
+    xa = tx_continuous(t, cfg, d)
+    xa = np.round(xa + 0.01 * xa * xa + 2e-4 * np.random.default_rng(4).standard_normal(len(t)), 7)
+    aud = {"x": xa.tolist(), "n": d.n, "fs": d.fs, "leak_db": audible_leak_db(xa, d.n, d.fs)}
+
+    for name, obj in (("derived", derived), ("audibility", aud), ("waveform", {"frame": frame.tolist(), "chirp": chirp.tolist()}),
                       ("respiration", resp), ("doppler", dop), ("model", mdl)):
         (out / f"{name}.json").write_text(json.dumps(obj))
         print(f"{name}.json  {(out / f'{name}.json').stat().st_size / 1024:.0f} KB")

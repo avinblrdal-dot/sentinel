@@ -3,7 +3,10 @@ import pytest
 
 from sentinel.doppler import MotionSeries
 from sentinel.events import EventSpan
-from sentinel.features import FEATURE_NAMES, event_features, median3, percentile_linear
+from sentinel.features import (
+    FEATURE_NAMES, SCENE_FLOOR_DB, event_features, median3, percentile_linear, scene_change_db,
+    scene_windows,
+)
 
 
 def test_median3_matches_definition(rng):
@@ -42,3 +45,52 @@ def test_features_of_a_known_shape(cfg):
     assert f["post_stillness"] == 1.0
     assert f["approach_fraction"] == 1.0
     assert abs(f["peak_accel"] - 4.0) < 0.5
+
+
+def test_scene_change_db_definition():
+    before = np.array([1.0, 2.0, 2.0])
+    # A change with 1/10 the energy of the profile is -10 dB.
+    after = before + np.array([0.0, 0.3, 0.0])
+    expect = 10 * np.log10(0.09 / 9.0)
+    assert scene_change_db(before, after) == pytest.approx(expect)
+    assert scene_change_db(before, before) == SCENE_FLOOR_DB
+    # Scale-free: the speaker's volume must not matter.
+    assert scene_change_db(5 * before, 5 * after) == pytest.approx(expect)
+
+
+def test_missing_scene_data_never_vetoes_a_fall():
+    assert scene_change_db(None, None) == 0.0
+    assert scene_change_db(np.zeros(4), np.ones(4)) == 0.0
+
+
+def test_scene_windows(cfg):
+    fs = 1000.0
+    ends = np.arange(1, 101) * 100  # a frame every 0.1 s
+    before, after = scene_windows(ends, start_sample=5000, decide_sample=9000, fs=fs, cfg=cfg)
+    ev = cfg["events"]
+    b = ends[before] / fs
+    a = ends[after] / fs
+    assert b.min() == pytest.approx(5.0 - ev["scene_gap_s"] - ev["scene_before_s"])
+    assert b.max() == pytest.approx(5.0 - ev["scene_gap_s"])
+    assert a.max() == pytest.approx(9.0)
+    assert a.min() > 9.0 - ev["scene_after_s"]
+
+
+def test_scene_change_separates_a_fall_from_a_pet(cfg, d):
+    from sentinel.dataset import analyze_take
+    from sentinel.synth import make_take
+
+    rng = np.random.default_rng(5)
+    idx = FEATURE_NAMES.index("scene_change_db")
+
+    def median_scene(label):
+        vals = []
+        for _ in range(6):
+            x, _ = make_take(label, cfg, d, rng)
+            f = analyze_take(x, d.fs, cfg)[3]
+            if f is not None:
+                vals.append(f[idx])
+        return np.median(vals)
+
+    # The person is the biggest reflector; a fall moves them, a dog does not.
+    assert median_scene("fall") > median_scene("pet") + 10.0

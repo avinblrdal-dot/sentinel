@@ -1,6 +1,6 @@
 """Activity classifier: standardized features -> multinomial logistic regression.
 
-Deliberately small. Ten features and six classes is about 66 parameters,
+Deliberately small. Eleven features and six classes is 72 parameters,
 which is the right size for a few hundred training examples, is fast enough to
 run in a browser on an old phone, and can be inspected: each coefficient says
 how much a feature pushes toward each class.
