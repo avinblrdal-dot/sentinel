@@ -8,8 +8,15 @@ import { periodicHann } from "../dsp/respiration";
 export interface BandResult {
   chirpSnrDb: number;
   toneSnrDb: number;
+  /** Level of the received signal in the chirp band, dB below full scale. */
+  levelDbfs: number;
+  /** The signal is there but very weak: volume down, or an iPhone earpiece. */
+  quiet: boolean;
   verdict: "pass" | "marginal" | "fail";
 }
+
+/** Below this the speaker is almost certainly not the loudspeaker at full volume. */
+export const QUIET_DBFS = -50;
 
 export interface RawResult {
   drift: number;
@@ -47,7 +54,14 @@ export function bandTest(samples: Float32Array, fs: number, cfg: SentinelConfig)
   const chirpSnrDb = 10 * Math.log10(mean(cfg.chirp.f_start_hz, cfg.chirp.f_stop_hz) / floor);
   const toneSnrDb = 10 * Math.log10(tone / floor);
   const worst = Math.min(chirpSnrDb, toneSnrDb);
-  return { chirpSnrDb, toneSnrDb, verdict: verdictOf(worst) };
+  // Parseval over the band bins gives the band's mean power; Hann loses 1.76 dB.
+  let bandPower = 0;
+  for (let k = Math.ceil(cfg.chirp.f_start_hz / df); k <= Math.floor(cfg.chirp.f_stop_hz / df); k++) {
+    bandPower += re[k] * re[k] + im[k] * im[k];
+  }
+  const rms = Math.sqrt((2 * bandPower) / (n * n * 0.375));
+  const levelDbfs = 20 * Math.log10(rms + 1e-12);
+  return { chirpSnrDb, toneSnrDb, levelDbfs, quiet: levelDbfs < QUIET_DBFS, verdict: verdictOf(worst) };
 }
 
 /** Is something adjusting the capture level over time (AGC)? */

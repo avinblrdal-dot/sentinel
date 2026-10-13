@@ -35,6 +35,27 @@ class Config:
     def derive(self, fs: float) -> "Derived":
         return Derived.from_config(self, fs)
 
+    @property
+    def band_names(self) -> list[str]:
+        return list(self.raw.get("bands", {}))
+
+    def with_band(self, name: str | None) -> "Config":
+        """This config with a named frequency band's chirp and tone applied.
+
+        Recordings store the band they were made with (meta["band"]), so a
+        take recorded on the fallback band is analyzed on the fallback band.
+        """
+        if not name or name == "standard" and "standard" not in self.raw.get("bands", {}):
+            return self
+        bands = self.raw.get("bands", {})
+        if name not in bands:
+            raise ValueError(f"unknown band {name!r}; known: {', '.join(bands)}")
+        raw = json.loads(json.dumps(self.raw))
+        raw["chirp"].update(bands[name]["chirp"])
+        raw["tone"].update(bands[name]["tone"])
+        raw["active_band"] = name
+        return Config(raw)
+
 
 def load_config(path: str | Path | None = None) -> Config:
     with open(path or DEFAULT_PATH, encoding="utf-8") as f:

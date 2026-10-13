@@ -29,6 +29,15 @@ export class AudioEngine {
 
   /** Must be called from a user gesture (a tap) on iOS. */
   async start(cfg: SentinelConfig, onSamples: (x: Float32Array) => void, opts: { transmit?: boolean } = {}): Promise<CaptureReport> {
+    // Safari 16.4+: declare that we play and record at the same time.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) {
+      try {
+        session.type = "play-and-record";
+      } catch {
+        // Older Safari: no Audio Session API.
+      }
+    }
     let ctx: AudioContext;
     try {
       ctx = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
@@ -74,6 +83,17 @@ export class AudioEngine {
       rawConfirmed: settings.echoCancellation === false && settings.noiseSuppression === false && settings.autoGainControl === false,
     };
     return report;
+  }
+
+  /**
+   * Change the transmitted signal (e.g. to a fallback band) while keeping
+   * the microphone and AudioContext running. Restarting the context outside
+   * a tap would leave it suspended on iOS.
+   */
+  setTransmit(cfg: SentinelConfig) {
+    this.tx?.stop();
+    this.tx?.disconnect();
+    this.startTransmit(cfg);
   }
 
   private startTransmit(cfg: SentinelConfig) {

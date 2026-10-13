@@ -28,8 +28,12 @@ interface FeedEvent {
 
 const settings = store("sentinel.family", { household: "", name: "", largeText: false });
 const root = document.getElementById("app")!;
-const state = { sensors: new Map<string, Sensor>(), events: [] as FeedEvent[], connected: false, sound: false };
+const state = { sensors: new Map<string, Sensor>(), events: [] as FeedEvent[], connected: false, sound: false, polling: false };
 let source: EventSource | null = null;
+let pollTimer = 0;
+const POLL_MS = 3000;
+/** How long to wait for the live stream before falling back to polling. */
+const STREAM_GRACE_MS = 5000;
 let alarm: AudioContext | null = null;
 
 const WORDS: Record<string, string> = {
@@ -81,31 +85,76 @@ function ring() {
   }
 }
 
+function onEvent(e: FeedEvent) {
+  if (state.events.some((x) => x.id === e.id)) return;
+  state.events.unshift(e);
+  state.events.length = Math.min(state.events.length, 200);
+  if (e.type === "fall_alert" || e.type === "test_alert" || e.type === "unanswered") ring();
+}
+
+/**
+ * Live updates use Server-Sent Events. Some networks and proxies (including
+ * free Cloudflare quick tunnels) hold the stream back, so if no snapshot
+ * arrives within a few seconds we switch to asking every 3 seconds. Alerts
+ * still arrive; they are just up to 3 seconds later.
+ */
 function connect() {
   source?.close();
+  window.clearInterval(pollTimer);
+  state.polling = false;
   const { household } = settings.get();
   if (!household) return;
+  let gotSnapshot = false;
   source = new EventSource(`/api/stream?household=${encodeURIComponent(household)}`);
-  source.addEventListener("open", () => { state.connected = true; render(); });
   source.addEventListener("error", () => { state.connected = false; render(); });
   source.addEventListener("snapshot", (m) => {
+    gotSnapshot = true;
+    state.connected = true;
     const snap = JSON.parse((m as MessageEvent).data) as { sensors: Sensor[]; events: FeedEvent[] };
-    state.sensors = new Map(snap.sensors.map((s) => [s.sensorId, s]));
+    state.sensors = new Map(snap.sensors.map((x) => [x.sensorId, x]));
     state.events = snap.events;
     render();
   });
   source.addEventListener("sensor", (m) => {
-    const s = JSON.parse((m as MessageEvent).data) as Sensor;
-    state.sensors.set(s.sensorId, s);
+    const x = JSON.parse((m as MessageEvent).data) as Sensor;
+    state.sensors.set(x.sensorId, x);
     render();
   });
   source.addEventListener("event", (m) => {
-    const e = JSON.parse((m as MessageEvent).data) as FeedEvent;
-    state.events.unshift(e);
-    state.events.length = Math.min(state.events.length, 200);
-    if (e.type === "fall_alert" || e.type === "test_alert" || e.type === "unanswered") ring();
+    onEvent(JSON.parse((m as MessageEvent).data) as FeedEvent);
     render();
   });
+  window.setTimeout(() => {
+    if (gotSnapshot) return;
+    source?.close();
+    source = null;
+    startPolling(household);
+  }, STREAM_GRACE_MS);
+}
+
+function startPolling(household: string) {
+  state.polling = true;
+  let first = true;
+  const poll = async () => {
+    try {
+      const res = await fetch(`/api/state?household=${encodeURIComponent(household)}`, { cache: "no-store" });
+      const snap = (await res.json()) as { sensors: Sensor[]; events: FeedEvent[] };
+      state.connected = true;
+      state.sensors = new Map(snap.sensors.map((x) => [x.sensorId, x]));
+      if (first) {
+        state.events = snap.events;
+        first = false;
+      } else {
+        // Oldest first, so the newest ends up on top.
+        for (const e of [...snap.events].reverse()) onEvent(e);
+      }
+    } catch {
+      state.connected = false;
+    }
+    render();
+  };
+  void poll();
+  pollTimer = window.setInterval(poll, POLL_MS);
 }
 
 async function acknowledge(e: FeedEvent) {
@@ -128,7 +177,7 @@ function render() {
     h("img", { src: `${import.meta.env.BASE_URL}logo.svg`, alt: "" }),
     h("span", { class: "room" }, "Sentinel Family"),
     h("span", { class: "spacer" }),
-    h("span", {}, h("span", { class: `dot ${state.connected ? "ok" : "bad"}` }), state.connected ? "Live" : "Not connected"),
+    h("span", {}, h("span", { class: `dot ${state.connected ? "ok" : "bad"}` }), !state.connected ? "Not connected" : state.polling ? "Live (every 3 s)" : "Live"),
   ));
 
   if (!s.household) {
@@ -196,7 +245,7 @@ function render() {
   }
   main.append(h("div", { class: "panel" }, h("div", { class: "panel-head" }, h("span", {}, "Recent")), log));
   main.append(h("div", { class: "row" },
-    h("button", { type: "button", onclick: () => { settings.set({ ...settings.get(), household: "" }); source?.close(); state.sensors.clear(); state.events = []; render(); } }, "Change household"),
+    h("button", { type: "button", onclick: () => { settings.set({ ...settings.get(), household: "" }); source?.close(); window.clearInterval(pollTimer); state.sensors.clear(); state.events = []; render(); } }, "Change household"),
     h("button", { type: "button", onclick: () => { settings.set({ ...settings.get(), largeText: !settings.get().largeText }); render(); } }, settings.get().largeText ? "Normal text" : "Larger text"),
   ));
 }

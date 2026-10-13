@@ -114,7 +114,7 @@ def load_take(wav_path, cfg: Config | None = None) -> TakeResult:
         raise ValueError(f"{wav_path.name}: recorded with config v{meta['config_version']}, "
                          f"current is v{cfg['version']}")
     fs, x = read_wav(wav_path)
-    ms, spans, span, feats = analyze_take(x, fs, cfg)
+    ms, spans, span, feats = analyze_take(x, fs, cfg.with_band(meta.get("band")))
     return TakeResult(wav_path, meta, feats, span, spans, ms)
 
 

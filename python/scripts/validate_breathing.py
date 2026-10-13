@@ -26,7 +26,7 @@ def main():
         if meta.get("label") != "paced":
             continue
         fs, x = read_wav(wav)
-        bpm, conf, pdb, rng = estimate_paced(x, fs, cfg)
+        bpm, conf, pdb, rng = estimate_paced(x, fs, cfg.with_band(meta.get("band")))
         results.append(PacedResult(wav.name, float(meta["paced_bpm"]), bpm, conf, pdb, rng))
     s = summarize(results)
     synthetic = "synthetic" in str(args.data)

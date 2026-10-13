@@ -12,6 +12,28 @@
     "f_hz": 21000,
     "amplitude": 0.2
   },
+  "bands": {
+    "standard": {
+      "chirp": {
+        "f_start_hz": 18000,
+        "f_stop_hz": 20000
+      },
+      "tone": {
+        "f_hz": 21000
+      },
+      "note": "Inaudible to most adults. Needs a speaker that reaches 21 kHz."
+    },
+    "low": {
+      "chirp": {
+        "f_start_hz": 16500,
+        "f_stop_hz": 18500
+      },
+      "tone": {
+        "f_hz": 19500
+      },
+      "note": "For phones whose speaker fades above 19-20 kHz. Teenagers may hear a faint hiss."
+    }
+  },
   "ranging": {
     "min_range_m": 0.25,
     "max_range_m": 3.0,

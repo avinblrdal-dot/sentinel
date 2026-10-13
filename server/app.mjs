@@ -147,7 +147,17 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
     if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, snapshot(code));
 
     if (req.method === "GET" && url.pathname === "/api/stream") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        // no-transform and x-accel-buffering stop proxies (Cloudflare
+        // tunnels, nginx) from holding events back to compress or batch them.
+        "cache-control": "no-store, no-transform",
+        "x-accel-buffering": "no",
+        connection: "keep-alive",
+      });
+      // Some proxies buffer the first couple of KB of a response; a comment
+      // of padding pushes the snapshot straight through.
+      res.write(`:${" ".repeat(2048)}\n\n`);
       res.write(`event: snapshot\ndata: ${JSON.stringify(snapshot(code))}\n\n`);
       h.clients.add(res);
       const ping = setInterval(() => res.write(": ping\n\n"), 20_000);

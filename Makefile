@@ -1,7 +1,7 @@
 # Sentinel: common tasks. Run `make help`.
 PY := "$(CURDIR)/.venv/bin/python"
 
-.PHONY: help setup test test-python test-web test-server fixtures synth train-synth scenario build demo relay cert clean-data
+.PHONY: help setup test test-python test-web test-server fixtures synth train-synth scenario build demo relay cert tunnel clean-data
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -46,6 +46,9 @@ relay: build ## start the relay (https if server/certs exists)
 
 cert: ## self-signed certificate for phones on this Wi-Fi
 	./server/make-cert.sh
+
+tunnel: build ## public https link for phones (no certificate warnings)
+	./server/tunnel.sh
 
 clean-data: ## delete generated synthetic recordings
 	rm -rf data/synthetic

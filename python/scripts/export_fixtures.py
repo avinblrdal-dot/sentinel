@@ -44,6 +44,8 @@ def main():
     r = cfg["respiration"]
 
     derived = {str(int(fs)): {k: v for k, v in asdict(cfg.derive(fs)).items()} for fs in (44100.0, 48000.0)}
+    for band in cfg.band_names:
+        derived[f"{band}@48000"] = asdict(cfg.with_band(band).derive(48000.0))
     frame, chirp = tx_frame(cfg, d)
 
     # Ranging + respiration from a simulated sleeper.
