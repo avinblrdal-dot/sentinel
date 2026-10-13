@@ -42,7 +42,7 @@ make relay      # prints the https://<your-ip>:8443 addresses
 
 1. On the **sensor phone**, open `https://<your-ip>:8443/` and accept the certificate warning. Set the room and a household code, then tap **Start watching**.
 2. Go to **Check phone** and run the check. Don't trust a phone that fails it.
-3. On a **family phone**, open `https://<your-ip>:8443/family` and enter the same household code.
+3. On a **family phone**, open `https://<your-ip>:8443/family` and enter the same household code. Tap **Turn on phone alerts** so falls reach the phone even with the page closed (on iPhone, first Share → Add to Home Screen and open it from there).
 
 ## Repository
 
@@ -63,7 +63,7 @@ web/src/engine/           streaming pipeline (no browser APIs; tested in Node)
 web/src/audio/            mic capture with processing off, wake lock, phone check
 web/src/net/              relay client with offline queue, WAV, ZIP, IndexedDB
 web/src/ui/               sensor and family screens
-server/                   relay: heartbeats, events, SSE, offline watchdog
+server/                   relay: heartbeats, events, SSE, offline watchdog, Web Push
 docs/                     DESIGN, DATA_PROTOCOL, SUBMISSION
 docs/video/               explainer animation, title/tools/end cards, captions
 ```
@@ -75,14 +75,15 @@ the bugs the tests caught.
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `python/tests` | 41 | DSP against simulator ground truth: range, phase-to-mm, breathing rate, pauses, Doppler speed, events, features, model export, paced-breathing accuracy |
-| `web/test` | 34 | FFT vs. naive DFT; parity with Python at every stage; the streaming pipeline end to end on simulated audio; the relay offline queue; WAV/ZIP formats; room calibration |
-| `server/test` | 13 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation |
+| `python/tests` | 51 | DSP against simulator ground truth: range, phase-to-mm, breathing rate, pauses, Doppler speed, events, features (including scene change), model export, paced-breathing accuracy, audible-sound detection |
+| `web/test` | 46 | FFT vs. naive DFT; parity with Python at every stage; the streaming pipeline end to end on simulated audio; the relay offline queue; WAV/ZIP formats; room calibration; the automatic phone check |
+| `server/test` | 25 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation; Web Push encryption against the RFC 8291 example, VAPID signatures, the push-service allowlist, delivery and unsubscribe |
 
 ## Common tasks
 
 ```sh
 make fixtures                 # after changing an algorithm: regenerate parity fixtures
+cd python && ../.venv/bin/python scripts/stress_test.py   # shipped model vs. harder simulated cases
 cd python && ../.venv/bin/python scripts/analyze.py ../data/real/P1_shelfA_fall_001.wav
 cd python && ../.venv/bin/python scripts/train.py --data ../data/real --group-by person
 ```

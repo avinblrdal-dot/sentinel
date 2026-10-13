@@ -173,6 +173,27 @@ ring again, and the banner says to call 911 if they can't reach the person.
 It escalates exactly once, and never after an acknowledgement or an "I'm
 okay" (`server/test/app.test.mjs`).
 
+## Alerts with the family page closed
+
+A family member won't keep a web page open all night, so the relay also
+sends **Web Push** notifications (`server/push.mjs`). These are the same
+lock-screen notifications native apps use, delivered by the phone's own push
+service (Google's, Apple's, Mozilla's, or Microsoft's). They are free and need
+no account with any of them. That is why we chose them over SMS: US carriers
+now require paid business registration before an app can text people.
+
+Three standards, all written with Node's built-in crypto and no libraries:
+
+- **RFC 8291 encryption.** The push service carries only ciphertext. The relay derives a one-time key from the phone's public key, so only that phone can read "Possible fall: Grandma's room." The test checks our key derivation against the worked example in the RFC, byte for byte, and decrypts what we send using an independent implementation of the receiving side.
+- **RFC 8292 (VAPID) signing.** Each request carries a short-lived ES256 token signed with the relay's key, so the push service knows every message came from the server the phone subscribed to. The key is created on first run and kept in `server/data/vapid.json` (not in git).
+- **An allowlist of push services.** A subscription is just a URL the relay will POST to. Without a check, anyone with the household code could make the relay send requests to any address, including inside the home network. The relay delivers only to the four known push services, over https, on the default port.
+
+Falls and unanswered alerts are sent as urgent and stay on screen until
+tapped. "They're okay" replaces the fall notification instead of adding to
+it. If a push service says a phone has unsubscribed (HTTP 404 or 410), the
+relay forgets it. On iPhone this works only after "Add to Home Screen";
+the family page says so.
+
 ## Visual design
 
 The interface follows the *style* of a typical student app, modeled on the
@@ -231,5 +252,5 @@ its system breaks.
 
 A native app with background audio, so the phone can lock. Two sensors per
 room to cover tangential falls. A model trained on data from older adults,
-collected with a care facility under proper consent. SMS or push alerts that
-don't require the family page to be open. A real security model.
+collected with a care facility under proper consent. SMS for family members
+without smartphones. A real security model.

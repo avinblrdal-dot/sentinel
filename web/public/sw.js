@@ -1,8 +1,10 @@
-// Offline support. The app shell (pages, scripts, styles, the fall model,
-// the logo) is cached so Sentinel still opens if the internet drops.
+// Offline support and push alerts.
+//
+// The app shell (pages, scripts, styles, the fall model, the logo) is cached
+// so Sentinel still opens if the internet drops.
 // Nothing under /api/ is ever cached: alerts and status must always be live,
 // and a stale answer there would be worse than no answer.
-const CACHE = "sentinel-shell-v1";
+const CACHE = "sentinel-shell-v2";
 const PAGES = ["/", "/family"];
 const STATIC = ["/model.json", "/capture-worklet.js", "/logo.svg", "/icon.svg", "/icon-192.png",
   "/manifest-sensor.webmanifest", "/manifest-family.webmanifest"];
@@ -52,3 +54,39 @@ async function fetchAndStore(request) {
   }
   return res;
 }
+
+// Push alerts (server/push.mjs). The relay encrypts each message to this
+// phone; the browser decrypts it before it reaches us. A push must always
+// show a notification: browsers stop delivering to sites that push silently.
+self.addEventListener("push", (e) => {
+  let m = {};
+  try {
+    m = e.data ? e.data.json() : {};
+  } catch {
+    m = { title: "Sentinel", body: e.data ? e.data.text() : "" };
+  }
+  e.waitUntil(self.registration.showNotification(m.title || "Sentinel", {
+    body: m.body || "Open Sentinel Family to see what happened.",
+    tag: m.tag,
+    // A newer message with the same tag (the "okay" after a fall) replaces
+    // the old one, and still makes a sound.
+    renotify: Boolean(m.tag),
+    // A fall stays on screen until someone deals with it.
+    requireInteraction: m.urgent === true,
+    vibrate: m.urgent ? [500, 200, 500, 200, 500] : [200],
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    timestamp: m.at,
+    data: { url: "/family" },
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const family = open.find((c) => new URL(c.url).pathname.startsWith("/family"));
+    if (family) return family.focus();
+    return self.clients.openWindow("/family");
+  })());
+});

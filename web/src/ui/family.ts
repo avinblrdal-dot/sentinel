@@ -36,6 +36,122 @@ const POLL_MS = 3000;
 const STREAM_GRACE_MS = 5000;
 let alarm: AudioContext | null = null;
 
+// ---- alerts with the page closed (Web Push; see server/push.mjs) ----------
+
+type PushStatus = "checking" | "unsupported" | "needs-install" | "denied" | "off" | "on" | "busy";
+let push: { status: PushStatus; error: string } = { status: "checking", error: "" };
+
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+function pushSupported(): boolean {
+  return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+function api(path: string, body: unknown) {
+  return fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-household": settings.get().household },
+    body: JSON.stringify(body),
+  });
+}
+
+async function relayKey(): Promise<Uint8Array<ArrayBuffer>> {
+  const res = await fetch(`/api/push/key?household=${encodeURIComponent(settings.get().household)}`, { cache: "no-store" });
+  const { publicKey } = await res.json();
+  const b = atob(publicKey.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+const sameKey = (a: ArrayBuffer | null, b: Uint8Array) => a !== null && a.byteLength === b.length && new Uint8Array(a).every((v, i) => v === b[i]);
+
+/** Work out the current state, and re-register an existing subscription. */
+async function checkPush() {
+  if (!pushSupported()) {
+    push = { status: isIos && !standalone ? "needs-install" : "unsupported", error: "" };
+    return render();
+  }
+  if (Notification.permission === "denied") {
+    push = { status: "denied", error: "" };
+    return render();
+  }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && settings.get().household) {
+      const key = await relayKey();
+      // If the relay's keys changed (its data folder was reset), the old
+      // subscription is dead: replace it rather than fail silently.
+      if (!sameKey(sub.options.applicationServerKey, key)) {
+        await sub.unsubscribe();
+        push = { status: "off", error: "" };
+        return void enablePush(false);
+      }
+      // Idempotent, and repairs a relay that lost its list.
+      await api("/api/push/subscribe", { subscription: sub.toJSON() });
+    }
+    push = { status: sub ? "on" : "off", error: "" };
+  } catch (e) {
+    push = { status: "off", error: e instanceof Error ? e.message : String(e) };
+  }
+  render();
+}
+
+async function enablePush(test = true) {
+  push = { status: "busy", error: "" };
+  render();
+  try {
+    if ((await Notification.requestPermission()) !== "granted") {
+      push = { status: "denied", error: "" };
+      return render();
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await relayKey() });
+    const res = await api("/api/push/subscribe", { subscription: sub.toJSON(), test });
+    if (!res.ok) throw new Error((await res.json()).error ?? `relay said ${res.status}`);
+    push = { status: "on", error: "" };
+  } catch (e) {
+    push = { status: "off", error: e instanceof Error ? e.message : String(e) };
+  }
+  render();
+}
+
+async function disablePush() {
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) {
+      await api("/api/push/unsubscribe", { endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+  } finally {
+    push = { status: "off", error: "" };
+    render();
+  }
+}
+
+async function testPush() {
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  if (sub) await api("/api/push/subscribe", { subscription: sub.toJSON(), test: true });
+}
+
+function pushPanel(): HTMLElement | null {
+  const say: Record<PushStatus, () => HTMLElement | null> = {
+    checking: () => null,
+    busy: () => h("p", { class: "notice" }, "Setting up phone alerts…"),
+    on: () => h("p", { class: "notice" }, "Phone alerts are on: a fall alert reaches this phone even with this page closed. ",
+      h("button", { type: "button", onclick: () => void testPush() }, "Send a test"), " ",
+      h("button", { type: "button", onclick: () => void disablePush() }, "Turn off")),
+    off: () => h("p", { class: "notice" }, "Get fall alerts even when this page is closed. ",
+      h("button", { class: "primary", type: "button", onclick: () => void enablePush() }, "Turn on phone alerts")),
+    "needs-install": () => h("p", { class: "notice" }, "On iPhone, alerts with the page closed need Sentinel on your Home Screen: tap Share, then Add to Home Screen, and open Sentinel Family from there. Until then, keep this page open."),
+    denied: () => h("p", { class: "notice" }, "Notifications are blocked for this site. Allow them in your browser's site settings to get alerts with this page closed."),
+    unsupported: () => h("p", { class: "notice" }, "This browser can't show alerts with the page closed. Keep this page open, or use Chrome or Safari."),
+  };
+  const panel = say[push.status]();
+  if (panel && push.error) panel.append(h("span", { class: "small" }, ` (${push.error})`));
+  return panel;
+}
+
 const WORDS: Record<string, string> = {
   resting: "Resting", moving: "Moving", empty: "Room empty", unclear: "Still", calibrating: "Starting up",
 };
@@ -192,6 +308,7 @@ function render() {
       h("div", { class: "row" }, h("button", { class: "primary big", type: "button", onclick: () => {
         settings.set({ ...settings.get(), household: code.value.trim(), name: name.value.trim() });
         connect();
+        void checkPush();
         render();
       } }, "Connect")),
     );
@@ -214,6 +331,9 @@ function render() {
       h("button", { type: "button", onclick: () => { alarm = new AudioContext(); void alarm.resume(); state.sound = true; render(); } }, "Turn on alert sound"),
     ));
   }
+
+  const pp = pushPanel();
+  if (pp) main.append(pp);
 
   const rooms = h("div", { class: "rooms" });
   const now = Date.now();
@@ -245,7 +365,7 @@ function render() {
   }
   main.append(h("div", { class: "panel" }, h("div", { class: "panel-head" }, h("span", {}, "Recent")), log));
   main.append(h("div", { class: "row" },
-    h("button", { type: "button", onclick: () => { settings.set({ ...settings.get(), household: "" }); source?.close(); window.clearInterval(pollTimer); state.sensors.clear(); state.events = []; render(); } }, "Change household"),
+    h("button", { type: "button", onclick: () => { if (push.status === "on") void disablePush(); settings.set({ ...settings.get(), household: "" }); source?.close(); window.clearInterval(pollTimer); state.sensors.clear(); state.events = []; render(); } }, "Change household"),
     h("button", { type: "button", onclick: () => { settings.set({ ...settings.get(), largeText: !settings.get().largeText }); render(); } }, settings.get().largeText ? "Normal text" : "Larger text"),
   ));
 }
@@ -260,3 +380,4 @@ render();
 if ("serviceWorker" in navigator && window.isSecureContext) {
   void navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("service worker:", e));
 }
+void checkPush();

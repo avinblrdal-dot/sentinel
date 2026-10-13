@@ -15,6 +15,8 @@ const app = createApp({
   dataDir: process.env.SENTINEL_DATA ?? join(here, "data"),
   offlineAfterS: config.alerts.offline_after_s,
   escalateAfterS: config.alerts.escalate_after_s,
+  // Push services ask for a contact in case the relay misbehaves.
+  push: { subject: process.env.SENTINEL_PUSH_CONTACT ?? "mailto:sentinel@example.com" },
 });
 setInterval(app.tick, 10_000);
 

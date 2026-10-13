@@ -94,7 +94,7 @@ our circle-fitting step accepted random noise as a breathing pattern. We
 added two checks (the points have to form a ring, and a circle has to fit them
 better than a straight line) plus a separate "is anyone there" measurement.
 Now an empty room reads about 2 dB and a person about 50 dB in our
-simulations. We have 110 automated tests, including tests that check our
+simulations. We have 122 automated tests, including tests that check our
 phone app's math matches our Python version to nine decimal places.
 
 ### 5. What did you learn while participating in the CAC? What was your biggest takeaway?
@@ -103,13 +103,19 @@ working. A fall detector is useless if the phone gets unplugged at 2 a.m. and
 nobody knows, so we added a heartbeat and an alert for when a sensor goes
 quiet. It's useless if an alert is sent while the Wi-Fi is down, so alerts
 are saved and retried until they're delivered. And it's useless if nobody in
-the family sees the alert, so it escalates.
+the family sees the alert, so it goes to their lock screen even with the app
+closed, and escalates if nobody answers.
 
 We also learned to be honest about numbers. It's easy to report how well a
 model does on the data it trained on. We tested ours by holding out one
 person at a time, which is a lot less flattering and a lot more true. We
 built a breathing accuracy test where you breathe along with a pacer at a
-known rate, so we could measure our error instead of guessing it.
+known rate, so we could measure our error instead of guessing it. And we
+stress-tested the model on cases it never trained on. That's how we found a
+dog running past set off a fall alert 27% of the time. We fixed it by
+checking whether the room actually changed: after a fall the person is
+somewhere new, but after a dog runs through, the room looks the same as
+before. That brought it down to 3%.
 
 ### 6. What would you change about your app if you were to create a 2.0 version?
 We would build a native app, so the phone can keep sensing with its screen
@@ -117,6 +123,7 @@ locked; a web page has to stay open. We'd use two sensors per room, because
 one phone mostly sees motion toward or away from it and can miss a fall
 straight across its view. We'd train the fall model on data from older
 adults, collected with a care facility and proper consent, since our falls
-were teenagers dropping onto a gym mat and real falls are different. We'd add
-text-message alerts so the family page doesn't need to be open, and replace
-the shared household code with real accounts and encryption.
+were teenagers dropping onto a gym mat and real falls are different. Slow
+and partial falls are our weakest case in testing, and that's where we'd
+collect data first. We'd add text messages for relatives without
+smartphones, and replace the shared household code with real accounts.

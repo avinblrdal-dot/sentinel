@@ -5,9 +5,10 @@
 // The household code is a shared secret, not real authentication. That is
 // fine for a family demo on a home network and is NOT fine for a deployed
 // product; docs/DESIGN.md lists what would replace it.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { loadVapidKeys, sendPush, validSubscription } from "./push.mjs";
 
 const EVENT_TYPES = new Set([
   "fall_alert", "fall_cancelled", "fall_resolved", "breathing_pause", "test_alert",
@@ -20,11 +21,67 @@ const MIME = {
   ".webmanifest": "application/manifest+json", ".wav": "audio/wav",
 };
 
+const MAX_PUSH_PER_HOUSEHOLD = 20;
+
 const clean = (v, max = 64) => (typeof v === "string" ? v.slice(0, max) : "");
 
-export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAfterS = 300, now = Date.now } = {}) {
+/** What a family phone's notification says for each event, or null for none. */
+export function pushMessage(e) {
+  const where = e.room || "a room";
+  const tag = (kind) => `${kind}-${e.sensorId}`;
+  const m = {
+    fall_alert: { title: `Possible fall: ${where}`, body: "Sentinel is asking if they're okay. Open to see more.", tag: tag("fall"), urgent: true },
+    unanswered: { title: `No answer: ${where}`, body: "Nobody has answered the fall alert. If you can't reach them, call 911.", tag: tag("fall"), urgent: true },
+    fall_resolved: { title: `${where}: they're okay`, body: "They tapped \"I'm okay\" on the sensor.", tag: tag("fall"), urgent: false },
+    breathing_pause: { title: `Breathing pause: ${where}`, body: `About ${Math.round(e.durationS ?? 0)} seconds with no breathing movement.`, tag: e.id, urgent: false },
+    offline: { title: `Sentinel stopped: ${where}`, body: "The phone in this room stopped reporting. Check that it's plugged in with the page open.", tag: tag("offline"), urgent: false },
+    test_alert: { title: `Test alert: ${where}`, body: "Alerts reach this phone, even with Sentinel closed.", tag: e.id, urgent: false },
+  }[e.type];
+  if (!m) return null;
+  return { ...m, title: e.replay ? `[Replay] ${m.title}` : m.title, eventId: e.id, type: e.type, at: e.at };
+}
+
+export function createApp({
+  staticDir, dataDir, offlineAfterS = 120, escalateAfterS = 300, now = Date.now,
+  push: { fetchImpl = globalThis.fetch, subject = "mailto:sentinel@example.com" } = {},
+} = {}) {
   const households = new Map();
   const logFile = dataDir ? join(dataDir, "events.jsonl") : null;
+  if (dataDir) mkdirSync(dataDir, { recursive: true });
+
+  // Web Push subscriptions: household -> endpoint -> subscription.
+  const vapid = loadVapidKeys(dataDir ? join(dataDir, "vapid.json") : null);
+  const pushFile = dataDir ? join(dataDir, "push.json") : null;
+  const subscriptions = new Map();
+  if (pushFile && existsSync(pushFile)) {
+    for (const [code, subs] of Object.entries(JSON.parse(readFileSync(pushFile, "utf8")))) {
+      subscriptions.set(code, new Map(subs.map((x) => [x.endpoint, x])));
+    }
+  }
+  const savePush = () => {
+    if (pushFile) writeFileSync(pushFile, JSON.stringify(Object.fromEntries([...subscriptions].map(([c, m]) => [c, [...m.values()]]))));
+  };
+  const pushing = new Set();
+
+  /** Send `event` to every subscribed family phone; or only to `only`. */
+  function notify(code, event, only = null) {
+    const msg = pushMessage(event);
+    const subs = subscriptions.get(code);
+    if (!msg || !subs) return;
+    for (const sub of only ? [only] : [...subs.values()]) {
+      const p = sendPush(sub, msg, vapid, { subject, fetchImpl, urgency: msg.urgent ? "high" : "normal", now })
+        .then((status) => {
+          // 404/410: the phone unsubscribed or the app was removed.
+          if (status === 404 || status === 410) {
+            subs.delete(sub.endpoint);
+            savePush();
+          } else if (status >= 400) console.warn(`push to ${new URL(sub.endpoint).host}: HTTP ${status}`);
+        })
+        .catch((e) => console.warn("push failed:", e.message))
+        .finally(() => pushing.delete(p));
+      pushing.add(p);
+    }
+  }
 
   function house(code) {
     let h = households.get(code);
@@ -45,6 +102,7 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
     }
     if (persist && logFile) appendFileSync(logFile, JSON.stringify({ household: code, event }) + "\n");
     broadcast(code, "event", event);
+    notify(code, event);
     return true;
   }
 
@@ -57,7 +115,6 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
 
   // Reload history so a restart does not forget tonight's alerts.
   if (dataDir) {
-    mkdirSync(dataDir, { recursive: true });
     if (existsSync(logFile)) {
       for (const line of readFileSync(logFile, "utf8").split("\n").slice(-5000)) {
         if (!line.trim()) continue;
@@ -146,6 +203,7 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
     const h = house(code);
 
     if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, snapshot(code));
+    if (req.method === "GET" && url.pathname === "/api/push/key") return send(res, 200, { publicKey: vapid.publicKey });
 
     if (req.method === "GET" && url.pathname === "/api/stream") {
       res.writeHead(200, {
@@ -216,6 +274,24 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
       return send(res, 200, { ok: true, accepted });
     }
 
+    if (url.pathname === "/api/push/subscribe") {
+      const sub = validSubscription(body.subscription);
+      if (!sub) return send(res, 400, { error: "not a push subscription from a known push service" });
+      let subs = subscriptions.get(code);
+      if (!subs) subscriptions.set(code, (subs = new Map()));
+      if (!subs.has(sub.endpoint) && subs.size >= MAX_PUSH_PER_HOUSEHOLD) return send(res, 409, { error: "too many phones subscribed" });
+      subs.set(sub.endpoint, sub);
+      savePush();
+      if (body.test === true) notify(code, { id: randomUUID(), type: "test_alert", at: now(), sensorId: "push", room: "Sentinel" }, sub);
+      return send(res, 200, { ok: true });
+    }
+
+    if (url.pathname === "/api/push/unsubscribe") {
+      const removed = subscriptions.get(code)?.delete(clean(body.endpoint, 1024)) ?? false;
+      if (removed) savePush();
+      return send(res, 200, { ok: true, removed });
+    }
+
     if (url.pathname === "/api/ack") {
       const eventId = clean(body.eventId);
       if (!h.events.some((e) => e.id === eventId)) return send(res, 404, { error: "unknown event" });
@@ -260,5 +336,7 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
     }
   }
 
-  return { handler, tick, snapshot, households };
+  /** Resolves once every push in flight has been sent (for tests). */
+  const flushPush = () => Promise.all([...pushing]);
+  return { handler, tick, snapshot, households, flushPush, vapidPublicKey: vapid.publicKey };
 }
