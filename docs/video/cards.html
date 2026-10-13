@@ -11,21 +11,21 @@
        cards.html?card=tools
        cards.html?card=end
      Screen-record each for 3-4 seconds at 1920x1080. */
-  :root { --bg:#d3d6db; --ink:#1e2a44; --blue:#2b54c9; --muted:#56627c; --signal:#2b54c9; --serif:"Fredoka",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace; }
+  :root { --accent:#f2b705; --bg:#f3efdc; --ink:#22312f; --brand:#14948a; --muted:#5d6f6c; --signal:#14948a; --serif:"Fredoka",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); }
   body { display:grid; place-items:center; font-family:system-ui,sans-serif; }
   .card { width:min(100vw,177.78vh); aspect-ratio:16/9; display:flex; flex-direction:column; justify-content:center; padding:0 9%; box-sizing:border-box; }
-  h1 { font:700 clamp(48px,9vw,140px)/1 var(--serif); margin:0; color:var(--blue); }
+  h1 { font:700 clamp(48px,9vw,140px)/1 var(--serif); margin:0; color:var(--brand); }
   .logo { width:clamp(90px,12vw,200px); margin-bottom:2%; }
-  .doodle { position:absolute; color:var(--blue); font:700 clamp(24px,3vw,48px) var(--serif); }
-  .dot { position:absolute; width:clamp(10px,1vw,16px); aspect-ratio:1; border-radius:50%; background:var(--blue); }
+  .doodle { position:absolute; color:var(--accent); font:700 clamp(24px,3vw,48px) var(--serif); }
+  .dot { position:absolute; width:clamp(10px,1vw,16px); aspect-ratio:1; border-radius:50%; background:var(--accent); }
   .card { position:relative; }
   .line { width:120px; height:6px; border-radius:3px; background:var(--signal); margin:3% 0; }
-  p { font:500 clamp(18px,2.4vw,34px)/1.4 var(--serif); color:var(--blue); margin:0; max-width:28em; }
+  p { font:500 clamp(18px,2.4vw,34px)/1.4 var(--serif); color:var(--brand); margin:0; max-width:28em; }
   .names { font:500 clamp(18px,2.2vw,30px)/1.5 system-ui,sans-serif; color:var(--ink); margin-top:3%; }
   .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(20px,3.2vw,52px) 4%; margin-top:4%; }
   .grid div { font:15px var(--mono); color:var(--muted); }
-  .grid strong { display:block; font:700 clamp(18px,2vw,28px) var(--serif); color:var(--blue); margin-bottom:6px; }
+  .grid strong { display:block; font:700 clamp(18px,2vw,28px) var(--serif); color:var(--brand); margin-bottom:6px; }
 </style>
 </head>
 <body>

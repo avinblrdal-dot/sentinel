@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" role="img" aria-label="Sentinel logo">
   <!-- Flat clip-art: a phone sending sound waves, with a heart badge. -->
-  <g fill="none" stroke="#2b54c9" stroke-width="10" stroke-linecap="round">
+  <g fill="none" stroke="#14948a" stroke-width="10" stroke-linecap="round">
     <path d="M150 78 a42 42 0 0 1 0 64"/>
     <path d="M172 58 a70 70 0 0 1 0 104"/>
     <path d="M194 40 a96 96 0 0 1 0 140"/>
   </g>
-  <rect x="58" y="52" width="80" height="140" rx="16" fill="#2b54c9"/>
-  <rect x="68" y="68" width="60" height="100" rx="6" fill="#dfe6fb"/>
-  <polyline points="72,124 86,124 93,106 102,142 110,118 124,118" fill="none" stroke="#2b54c9" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="98" cy="181" r="5" fill="#dfe6fb"/>
-  <circle cx="64" cy="48" r="30" fill="#5b80e6" stroke="#d3d6db" stroke-width="6"/>
+  <rect x="58" y="52" width="80" height="140" rx="16" fill="#14948a"/>
+  <rect x="68" y="68" width="60" height="100" rx="6" fill="#d3efeb"/>
+  <polyline points="72,124 86,124 93,106 102,142 110,118 124,118" fill="none" stroke="#14948a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="98" cy="181" r="5" fill="#d3efeb"/>
+  <circle cx="64" cy="48" r="30" fill="#f2b705" stroke="#f3efdc" stroke-width="6"/>
   <path d="M64 63 C40 47 50 30 64 41 C78 30 88 47 64 63 Z" fill="#fff"/>
 </svg>

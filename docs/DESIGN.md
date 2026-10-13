@@ -138,13 +138,14 @@ okay" (`server/test/app.test.mjs`).
 
 ## Visual design
 
-The interface deliberately follows the look of the 2025 TX-4 winner, Piggy
-Pal: light gray, one royal blue, rounded type (Fredoka), outlined cards, pill
-buttons, and "+" and dot doodles on the splash screen. The logo is flat
-clip-art of a phone sending sound waves, with a heart badge. The exceptions
-are deliberate: the fall countdown is full-screen red, because it may be read
-by someone who is hurt, and "Dim screen" goes fully black because the phone
-sits in a bedroom at night.
+The interface follows the *style* of a typical student app, modeled on the
+2025 TX-4 winner: rounded type (Fredoka), outlined cards, pill buttons, a
+centered splash screen with "+" and dot doodles, and a flat clip-art logo.
+The colors are Sentinel's own: cream background, teal (`#14948a`) for the
+brand, and a sunny-yellow accent (`#f2b705`) for the doodles and the logo's
+heart badge. The exceptions are deliberate: the fall countdown is full-screen
+red, because it may be read by someone who is hurt, and "Dim screen" goes
+fully black, because the phone sits in a bedroom at night.
 
 ## What the tests caught
 
