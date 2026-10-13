@@ -1,0 +1,12 @@
+{
+  "name": "sentinel-relay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Relay between Sentinel sensors and family phones. No dependencies.",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

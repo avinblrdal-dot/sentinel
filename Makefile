@@ -1,0 +1,51 @@
+# Sentinel: common tasks. Run `make help`.
+PY := "$(CURDIR)/.venv/bin/python"
+
+.PHONY: help setup test test-python test-web test-server fixtures synth train-synth scenario build demo relay cert clean-data
+
+help:
+	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
+
+setup: ## create the Python venv and install web dependencies
+	python3 -m venv .venv
+	.venv/bin/pip install -q -r python/requirements.txt
+	.venv/bin/pip install -q -e python
+	cd web && npm install
+
+test: test-python test-web test-server ## run every test suite
+
+test-python: ## Python DSP and model tests
+	cd python && $(PY) -m pytest -q
+
+test-web: ## TypeScript tests and type check
+	cd web && npx tsc --noEmit && npx vitest run
+
+test-server: ## relay server tests
+	cd server && node --test test/*.test.mjs
+
+fixtures: ## regenerate Python->TypeScript parity fixtures
+	cd python && $(PY) scripts/export_fixtures.py
+
+synth: ## generate a synthetic training set (about 500 MB, regenerable)
+	cd python && $(PY) scripts/synth_dataset.py --out ../data/synthetic --per-class 50
+
+train-synth: synth ## train the bootstrap model on synthetic data
+	cd python && $(PY) scripts/train.py --data ../data/synthetic --out ../web/public/model.json --report ../reports/classifier-synthetic.md
+
+build: ## production build of the web app
+	cd web && npm run build
+
+scenario: build ## simulate a night for the replay demo
+	cd python && $(PY) scripts/make_scenario.py --out ../web/dist/samples/scenario.wav
+
+demo: scenario ## build, simulate a night, and start the relay
+	node server/index.mjs
+
+relay: build ## start the relay (https if server/certs exists)
+	node server/index.mjs
+
+cert: ## self-signed certificate for phones on this Wi-Fi
+	./server/make-cert.sh
+
+clean-data: ## delete generated synthetic recordings
+	rm -rf data/synthetic

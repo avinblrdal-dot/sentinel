@@ -1,0 +1,64 @@
+{
+  "version": 3,
+  "speed_of_sound_mps": 343.0,
+  "frame_length": 2048,
+  "chirp": {
+    "f_start_hz": 18000,
+    "f_stop_hz": 20000,
+    "taper_fraction": 0.1,
+    "amplitude": 0.5
+  },
+  "tone": {
+    "f_hz": 21000,
+    "amplitude": 0.2
+  },
+  "ranging": {
+    "min_range_m": 0.25,
+    "max_range_m": 3.0,
+    "lag_stride": 4,
+    "calibration_s": 2.0
+  },
+  "respiration": {
+    "window_s": 24.0,
+    "update_s": 1.0,
+    "min_bpm": 6.0,
+    "max_bpm": 40.0,
+    "rate_nfft": 4096,
+    "peak_halfwidth_hz": 0.05,
+    "min_confidence": 0.35,
+    "min_presence_db": 10.0,
+    "switch_ratio": 1.5,
+    "amp_window_s": 4.0,
+    "baseline_s": 120.0,
+    "warmup_s": 30.0,
+    "pause_ratio": 0.25,
+    "recover_ratio": 0.5,
+    "pause_min_s": 10.0
+  },
+  "doppler": {
+    "stft_length": 2048,
+    "hop": 512,
+    "max_speed_mps": 3.0,
+    "notch_bins": 1,
+    "floor_tau_s": 10.0,
+    "floor_init_s": 0.5,
+    "detect_db": 8.0
+  },
+  "events": {
+    "on_db": 6.0,
+    "off_db": 3.0,
+    "min_active_s": 0.2,
+    "merge_gap_s": 0.6,
+    "post_s": 4.0,
+    "max_len_s": 8.0,
+    "still_db": 3.0
+  },
+  "alerts": {
+    "fall_probability": 0.5,
+    "min_post_stillness": 0.5,
+    "cancel_window_s": 20,
+    "heartbeat_s": 30,
+    "offline_after_s": 120,
+    "escalate_after_s": 300
+  }
+}

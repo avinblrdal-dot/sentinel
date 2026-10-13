@@ -1,0 +1,60 @@
+1
+00:00:00,000 --> 00:00:07,500
+Falls are the leading cause of injury death
+for Americans over 65.
+
+2
+00:00:07,500 --> 00:00:15,000
+The usual fix is a pendant with a button.
+People don't wear them, and you can't press
+a button if you're unconscious.
+
+3
+00:00:15,000 --> 00:00:20,000
+We're [names], from [school]. This is Sentinel.
+
+4
+00:00:20,000 --> 00:00:30,000
+Sentinel turns a spare phone into a fall and
+breathing sensor that uses sound too high for
+people to hear: nothing to wear, no camera.
+
+5
+00:00:30,000 --> 00:00:40,000
+It's for older adults who live alone, and the
+families who worry about them, especially in the
+rural parts of our district, where help can be far away.
+
+6
+00:00:40,000 --> 00:01:00,000
+The phone plays two signals above 18,000 hertz.
+One measures distance precisely enough to see a chest
+move a few millimeters. The other measures speed,
+which catches falls.
+
+7
+00:01:00,000 --> 00:01:20,000
+That's a real breathing signal from across the room,
+with nothing touching them. When they hold their breath,
+the line goes flat.
+
+8
+00:01:20,000 --> 00:01:35,000
+When it thinks someone fell, it asks first,
+so a person who's fine can cancel.
+
+9
+00:01:35,000 --> 00:01:45,000
+If nobody answers, the family's phones are alerted.
+
+10
+00:02:05,000 --> 00:02:25,000
+In our tests with [N] people and [N] recorded falls,
+Sentinel caught [X]% of falls and ignored [Y]% of
+everything else. Our falls were onto a mat by
+teenagers. Real falls are different.
+
+11
+00:02:25,000 --> 00:02:40,000
+No camera. Nothing to wear.
+And nothing it hears ever leaves the room.

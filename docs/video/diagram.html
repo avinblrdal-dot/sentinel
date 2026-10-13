@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel explainer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+  /* Screen-record this at 1920x1080 for the "how it works" part of the video.
+     Keys: 1 = breathing scene, 2 = fall scene, space = restart the scene. */
+  :root {
+    --bg: #d3d6db; --ink: #2b54c9; --muted: #56627c; --faint: #9fadd0;
+    --signal: #2b54c9; --echo: #7b98ea; --alert: #e0453a;
+    --serif: "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+  body { display: grid; place-items: center; font-family: system-ui, sans-serif; }
+  .frame { width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; position: relative; }
+  svg { width: 100%; height: 100%; display: block; }
+  .caption {
+    position: absolute; left: 12%; right: 12%; top: 9%;
+    text-align: center; font: 600 clamp(18px, 3vw, 42px)/1.25 var(--serif); color: var(--ink);
+    /* Sits over the expanding waves, so give it a backing. */
+    text-shadow: 0 0 18px var(--bg), 0 0 8px var(--bg);
+  }
+  .tag { position: absolute; left: 4%; top: 5%; font: 13px var(--mono); color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .hint { position: absolute; right: 2%; top: 2%; font: 12px var(--mono); color: var(--faint); }
+</style>
+</head>
+<body>
+<div class="frame">
+  <svg id="s" viewBox="0 0 1600 900" aria-label="Animated diagram of Sentinel's sonar">
+    <line x1="80" y1="420" x2="360" y2="420" stroke="var(--faint)" stroke-width="3"/>
+    <rect x="230" y="270" width="80" height="150" rx="14" fill="#2b54c9"/><rect x="240" y="284" width="60" height="112" rx="5" fill="#dfe6fb"/>
+    <circle cx="270" cy="408" r="4" fill="#dfe6fb"/>
+    <text x="270" y="455" text-anchor="middle" fill="var(--muted)" font-family="ui-monospace,monospace" font-size="18">old phone</text>
+    <g id="waves"></g>
+    <g id="echoes"></g>
+    <g id="bed">
+      <rect x="980" y="560" width="460" height="40" rx="8" fill="none" stroke="var(--faint)" stroke-width="4"/>
+      <line x1="990" y1="600" x2="990" y2="660" stroke="var(--faint)" stroke-width="4"/>
+      <line x1="1430" y1="600" x2="1430" y2="660" stroke="var(--faint)" stroke-width="4"/>
+    </g>
+    <line id="floor" x1="420" y1="680" x2="1500" y2="680" stroke="var(--faint)" stroke-width="3" opacity="0"/>
+    <!-- The body is drawn lying along -x from the feet at (0,0); scenes
+         place and rotate it. Rotating by +90 stands it up. -->
+    <g id="person" stroke="var(--ink)" stroke-width="6" fill="none" stroke-linecap="round">
+      <circle id="head" cx="-370" cy="-15" r="26"/>
+      <path id="torso" d="M-340 -5 Q-240 -30 -140 -5"/>
+      <path id="legs" d="M-140 -5 L0 0"/>
+    </g>
+    <g id="trace">
+      <text x="120" y="690" fill="var(--muted)" font-family="ui-monospace,monospace" font-size="18" id="traceLabel">chest movement, millimeters</text>
+      <polyline id="line" fill="none" stroke="var(--signal)" stroke-width="3" points=""/>
+    </g>
+    <g id="countdown" opacity="0">
+      <rect x="1180" y="160" width="300" height="180" rx="14" fill="var(--alert)"/>
+      <text x="1330" y="225" text-anchor="middle" fill="#fff" font-family="Fredoka,ui-rounded,sans-serif" font-weight="700" font-size="34">Did you fall?</text>
+      <text x="1330" y="305" text-anchor="middle" fill="#fff4ef" font-family="ui-monospace,monospace" font-size="64" id="cd">20</text>
+    </g>
+  </svg>
+  <div class="tag" id="tag">Sentinel · how it works</div>
+  <div class="caption" id="cap"></div>
+  <div class="hint">1 breathing · 2 fall · space restart</div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const PHONE = { x: 312, y: 300 };
+const CHEST_LOCAL = { x: -240, y: -18 };
+let chest = { x: 1170, y: 527 };
+let pose = { x: 1410, y: 545, angle: 0 };
+
+function place(x, y, angle) {
+  pose = { x, y, angle };
+  $("person").setAttribute("transform", `translate(${x} ${y}) rotate(${angle})`);
+  const a = (angle * Math.PI) / 180;
+  chest = {
+    x: x + CHEST_LOCAL.x * Math.cos(a) - CHEST_LOCAL.y * Math.sin(a),
+    y: y + CHEST_LOCAL.x * Math.sin(a) + CHEST_LOCAL.y * Math.cos(a),
+  };
+}
+
+const scenes = {
+  breathing: [
+    [0, "The phone plays sound above 18,000 hertz. People can't hear it."],
+    [5, "It bounces off everything in the room and comes back."],
+    [10, "Each breath moves the chest a few millimeters, and that shifts the echo."],
+    [16, "Sentinel tracks that shift from across the room. Nothing to wear, no camera."],
+    [22, "When breathing stops, the line goes flat."],
+  ],
+  fall: [
+    [0, "A second, steady tone measures how fast things move."],
+    [5, "A fall is fast, then suddenly still."],
+    [9, "Sentinel asks first, so someone who is fine can cancel."],
+    [15, "If nobody answers, the family's phones are alerted."],
+  ],
+};
+
+let scene = "breathing";
+let t0 = performance.now();
+let lastWave = -1;
+const trace = [];
+
+function arc(cx, cy, r, from, to, cls, color) {
+  const a0 = (from * Math.PI) / 180, a1 = (to * Math.PI) / 180;
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("d", `M${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)} A${r} ${r} 0 0 1 ${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)}`);
+  p.setAttribute("fill", "none");
+  p.setAttribute("stroke", color);
+  p.setAttribute("stroke-width", "3");
+  p.dataset.cls = cls;
+  return p;
+}
+
+function restart(name) {
+  scene = name ?? scene;
+  t0 = performance.now();
+  lastWave = -1;
+  trace.length = 0;
+  $("waves").replaceChildren();
+  $("echoes").replaceChildren();
+  $("countdown").setAttribute("opacity", "0");
+  $("tag").textContent = scene === "breathing" ? "Sentinel · breathing" : "Sentinel · falls";
+  $("traceLabel").textContent = scene === "breathing" ? "chest movement, millimeters" : "speed of motion, meters per second";
+  $("floor").setAttribute("opacity", scene === "fall" ? "1" : "0");
+}
+
+function frame(now) {
+  const t = (now - t0) / 1000;
+  const caps = scenes[scene];
+  let text = "";
+  for (const [at, c] of caps) if (t >= at) text = c;
+  $("cap").textContent = text;
+
+  // Emit a wave every 0.6 s; each grows for 3 s.
+  const k = Math.floor(t / 0.6);
+  if (k !== lastWave) {
+    lastWave = k;
+    const w = arc(PHONE.x, PHONE.y, 10, -40, 40, "w", "var(--signal)");
+    w.dataset.born = String(t);
+    $("waves").append(w);
+    if (t > 4.5) {
+      // Echoes leave from wherever the chest is when the wave reaches it.
+      const e = arc(chest.x, chest.y, 10, 140, 220, "e", "var(--echo)");
+      e.dataset.born = String(t);
+      e.dataset.x = String(chest.x);
+      e.dataset.y = String(chest.y);
+      $("echoes").append(e);
+    }
+  }
+  for (const g of [$("waves"), $("echoes")]) {
+    for (const p of [...g.children]) {
+      const age = t - Number(p.dataset.born);
+      if (age > 3) { p.remove(); continue; }
+      const r = 10 + age * 300;
+      const isWave = p.dataset.cls === "w";
+      const cx = isWave ? PHONE.x : Number(p.dataset.x), cy = isWave ? PHONE.y : Number(p.dataset.y);
+      const [a0, a1] = isWave ? [-40, 40] : [140, 220];
+      const n = arc(cx, cy, r, a0, a1, "", "");
+      p.setAttribute("d", n.getAttribute("d"));
+      p.setAttribute("opacity", String(Math.max(0, 1 - age / 3)));
+    }
+  }
+
+  let value = 0;
+  if (scene === "breathing") {
+    const holding = t > 22;
+    const breath = holding ? 0 : Math.sin((2 * Math.PI * t) / 4.2);
+    $("torso").setAttribute("d", `M-340 -5 Q-240 ${-30 - 8 * breath} -140 -5`);
+    place(1410, 545, 0);
+    value = breath;
+    $("line").setAttribute("stroke", holding ? "var(--alert)" : "var(--signal)");
+    if (t > 30) restart();
+  } else {
+    // Standing on the floor beside the bed, then toppling toward the phone.
+    // Angle follows a falling rod: slow start, fast finish, abrupt stop.
+    const u = Math.min(Math.max((t - 5) / 0.8, 0), 1);
+    $("torso").setAttribute("d", "M-340 -5 Q-240 -30 -140 -5");
+    place(900, 676, 90 * (1 - u * u));
+    const speed = t > 5 && t < 5.8 ? 2.6 * Math.sin(Math.PI * u) : 0;
+    value = speed / 1.5 - 0.6;
+    $("line").setAttribute("stroke", t > 5 && t < 6 ? "var(--alert)" : "var(--signal)");
+    const cd = $("countdown");
+    if (t > 9 && t < 15) {
+      cd.setAttribute("opacity", "1");
+      $("cd").textContent = String(20 - Math.floor((t - 9) * 3));
+    } else if (t >= 15) {
+      cd.setAttribute("opacity", "1");
+      $("cd").textContent = "sent";
+    }
+    if (t > 22) restart();
+  }
+
+  trace.push(value);
+  if (trace.length > 360) trace.shift();
+  $("line").setAttribute("points", trace.map((v, i) => `${120 + i * 3.4},${760 - v * 45}`).join(" "));
+  requestAnimationFrame(frame);
+}
+
+addEventListener("keydown", (e) => {
+  if (e.key === "1") restart("breathing");
+  if (e.key === "2") restart("fall");
+  if (e.key === " ") restart();
+});
+const q = new URLSearchParams(location.search).get("scene");
+restart(q === "fall" ? "fall" : "breathing");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
