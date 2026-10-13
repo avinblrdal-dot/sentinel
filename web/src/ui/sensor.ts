@@ -861,3 +861,10 @@ const replayUrl = new URLSearchParams(location.search).get("replay");
 if (replayUrl && new URL(replayUrl, location.href).origin === location.origin) {
   void fetch(replayUrl).then((r) => r.arrayBuffer()).then((b) => replay(b, replayUrl.split("/").pop() ?? "recording"));
 }
+
+
+// Installable and usable offline once loaded (see public/sw.js). Service
+// workers need a secure page; localhost counts as secure.
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  void navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("service worker:", e));
+}

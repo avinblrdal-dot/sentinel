@@ -253,3 +253,10 @@ function render() {
 window.setInterval(render, 15_000);
 connect();
 render();
+
+
+// Installable and usable offline once loaded (see public/sw.js). Service
+// workers need a secure page; localhost counts as secure.
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  void navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("service worker:", e));
+}

@@ -17,6 +17,7 @@ const MAX_EVENTS_PER_HOUSEHOLD = 500;
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json", ".wav": "audio/wav",
 };
 
 const clean = (v, max = 64) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -236,6 +237,7 @@ export function createApp({ staticDir, dataDir, offlineAfterS = 120, escalateAft
       "content-type": MIME[extname(file)] ?? "application/octet-stream",
       // Hashed assets are immutable; HTML and the model must revalidate.
       "cache-control": file.includes(`${join(root, "assets")}`) ? "public, max-age=31536000, immutable" : "no-cache",
+      ...(file.endsWith("sw.js") ? { "service-worker-allowed": "/" } : {}),
     });
     res.end(readFileSync(file));
   }
