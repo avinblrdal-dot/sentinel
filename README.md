@@ -57,7 +57,8 @@ python/sentinel/          reference signal processing and training
   events.py, features.py  motion events and their 11 features
   model.py                classifier, leave-one-person-out evaluation
   synth.py, dataset.py    simulated activities; reading recorded takes
-python/scripts/           feasibility, training, analysis, fixtures
+python/scripts/           feasibility, training, analysis, fixtures, stress test
+python/examples/          small hands-on scripts (range and breathing by hand)
 web/src/dsp/              TypeScript port, pinned to Python by parity tests
 web/src/engine/           streaming pipeline (no browser APIs; tested in Node)
 web/src/audio/            mic capture with processing off, wake lock, phone check
