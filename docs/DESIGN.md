@@ -194,6 +194,27 @@ it. If a push service says a phone has unsubscribed (HTTP 404 or 410), the
 relay forgets it. On iPhone this works only after "Add to Home Screen";
 the family page says so.
 
+## Morning summaries
+
+Each room on the family page has a **Last night** card: a short note on how
+the night went, the numbers behind it, and a CSV download of every reading.
+
+The relay keeps the last 48 hours of heartbeats (presence and breathing rate,
+every 30 seconds) in `server/data/vitals.jsonl` and computes the night itself
+(`server/night.mjs`): hours watched and resting, typical breathing rate,
+breathing pauses, fall alerts, and gaps where the sensor went quiet. Those
+numbers are the whole story; the note only puts them into words.
+
+There are two writers:
+
+- **The basic summary** (`basicSummary` in `server/summary.mjs`), from a template, in English. Always available.
+- **Claude**, Anthropic's large language model (`claude-opus-5-5`, through Anthropic's official SDK), which writes two or three sentences in English, Hindi, or Kannada. It is **off by default** twice over: the relay must be started with `SENTINEL_AI_SUMMARIES=1`, and the family must tick the box. What goes to the model is the dozen numbers above and the room's name. No audio, no raw readings. The instructions forbid inventing facts, diagnosing, or giving medical advice, and tell it to lead with anything that needs attention and to label a replay as practice. A note is reused for 10 minutes rather than regenerated on every refresh. If the model declines, errors, or isn't set up, the family gets the basic summary.
+
+Replayed recordings are marked at every step (heartbeat, event, CSV row), so
+a demo can never be mistaken for a real night. After a relay restart, the
+sensors that reported in the last 48 hours come back as offline with their
+history, so a phone that died overnight still has a "last night."
+
 ## Visual design
 
 The interface follows the *style* of a typical student app, modeled on the

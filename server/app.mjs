@@ -8,7 +8,9 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { nightCsv, nightStats } from "./night.mjs";
 import { loadVapidKeys, sendPush, validSubscription } from "./push.mjs";
+import { basicSummary, LANGUAGES, summaryFacts, writeSummary } from "./summary.mjs";
 
 const EVENT_TYPES = new Set([
   "fall_alert", "fall_cancelled", "fall_resolved", "breathing_pause", "test_alert",
@@ -22,6 +24,8 @@ const MIME = {
 };
 
 const MAX_PUSH_PER_HOUSEHOLD = 20;
+const VITALS_KEEP_MS = 48 * 3600_000;  // heartbeats kept for night summaries
+const SUMMARY_REUSE_MS = 10 * 60_000;  // a summary is rewritten at most this often
 
 const clean = (v, max = 64) => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -44,6 +48,7 @@ export function pushMessage(e) {
 export function createApp({
   staticDir, dataDir, offlineAfterS = 120, escalateAfterS = 300, now = Date.now,
   push: { fetchImpl = globalThis.fetch, subject = "mailto:sentinel@example.com" } = {},
+  ai: { client: aiClient } = {},
 } = {}) {
   const households = new Map();
   const logFile = dataDir ? join(dataDir, "events.jsonl") : null;
@@ -86,7 +91,7 @@ export function createApp({
   function house(code) {
     let h = households.get(code);
     if (!h) {
-      h = { sensors: new Map(), events: [], ids: new Set(), clients: new Set() };
+      h = { sensors: new Map(), events: [], ids: new Set(), clients: new Set(), vitals: new Map() };
       households.set(code, h);
     }
     return h;
@@ -112,6 +117,48 @@ export function createApp({
     const msg = `event: ${kind}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const res of h.clients) res.write(msg);
   }
+
+  // Heartbeats over the last two days, per sensor: what night summaries and
+  // the CSV export are computed from. Persisted so a restart keeps last night.
+  const vitalsFile = dataDir ? join(dataDir, "vitals.jsonl") : null;
+  function addVital(code, sensorId, vital, persist = true) {
+    const h = house(code);
+    let list = h.vitals.get(sensorId);
+    if (!list) h.vitals.set(sensorId, (list = []));
+    list.push(vital);
+    const cutoff = now() - VITALS_KEEP_MS;
+    if (list.length > 64 && list[0].at < cutoff) list.splice(0, list.findIndex((v) => v.at >= cutoff));
+    if (persist && vitalsFile) appendFileSync(vitalsFile, JSON.stringify({ household: code, sensorId, ...vital }) + "\n");
+  }
+  if (vitalsFile && existsSync(vitalsFile)) {
+    const cutoff = now() - VITALS_KEEP_MS;
+    const keep = [];
+    const last = new Map();
+    for (const line of readFileSync(vitalsFile, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const { household, sensorId, ...vital } = JSON.parse(line);
+        if (vital.at < cutoff) continue;
+        addVital(household, sensorId, vital, false);
+        last.set(`${household}\n${sensorId}`, { household, sensorId, ...vital });
+        keep.push(line);
+      } catch {
+        // A torn last line after a crash; skip it.
+      }
+    }
+    // Remember every sensor that reported recently, as offline until it
+    // checks in again: a phone that died overnight still has a last night.
+    for (const v of last.values()) {
+      const h = house(v.household);
+      if (!h.sensors.has(v.sensorId)) {
+        h.sensors.set(v.sensorId, { sensorId: v.sensorId, room: v.room || "Room", presence: v.presence, bpm: v.bpm ?? null,
+          battery: null, lastSeen: v.at, online: false });
+      }
+    }
+    // Rewrite without the old lines so the file doesn't grow forever.
+    writeFileSync(vitalsFile, keep.length ? keep.join("\n") + "\n" : "");
+  }
+  const summaries = new Map();
 
   // Reload history so a restart does not forget tonight's alerts.
   if (dataDir) {
@@ -205,6 +252,43 @@ export function createApp({
     if (req.method === "GET" && url.pathname === "/api/state") return send(res, 200, snapshot(code));
     if (req.method === "GET" && url.pathname === "/api/push/key") return send(res, 200, { publicKey: vapid.publicKey });
 
+    if (req.method === "GET" && (url.pathname === "/api/night" || url.pathname === "/api/night.csv")) {
+      const sensorId = clean(url.searchParams.get("sensor"));
+      const to = Number(url.searchParams.get("to") ?? now());
+      const from = Number(url.searchParams.get("from") ?? to - 14 * 3600_000);
+      if (!sensorId || !h.sensors.has(sensorId)) return send(res, 404, { error: "unknown sensor" });
+      if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 24 * 3600_000) {
+        return send(res, 400, { error: "from/to must be a window of up to 24 hours" });
+      }
+      const vitals = h.vitals.get(sensorId) ?? [];
+      if (url.pathname === "/api/night.csv") {
+        res.writeHead(200, {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="sentinel-night-${new Date(to).toISOString().slice(0, 10)}.csv"`,
+          "cache-control": "no-store",
+        });
+        return res.end(nightCsv(vitals, h.events, sensorId, from, to));
+      }
+      const stats = nightStats(vitals, h.events, sensorId, from, to);
+      const room = h.sensors.get(sensorId).room;
+      const lang = LANGUAGES[url.searchParams.get("lang")] ? url.searchParams.get("lang") : "en";
+      let summary = { text: basicSummary(stats, room), source: "basic", lang: "en" };
+      if (url.searchParams.get("ai") === "1" && stats.samples > 0) {
+        const key = [code, sensorId, from, to, lang].join("|");
+        const hit = summaries.get(key);
+        if (hit && now() - hit.at < SUMMARY_REUSE_MS) summary = hit.summary;
+        else {
+          const written = await writeSummary(summaryFacts(stats, room), lang, { client: aiClient });
+          if (written) {
+            summary = { text: written.text, source: written.model, lang };
+            summaries.set(key, { at: now(), summary });
+            if (summaries.size > 500) summaries.delete(summaries.keys().next().value);
+          }
+        }
+      }
+      return send(res, 200, { stats, summary });
+    }
+
     if (req.method === "GET" && url.pathname === "/api/stream") {
       res.writeHead(200, {
         "content-type": "text/event-stream",
@@ -245,6 +329,7 @@ export function createApp({
         online: true,
       };
       h.sensors.set(id, s);
+      addVital(code, id, { at: s.lastSeen, presence: s.presence, bpm: s.bpm, room: s.room, ...(body.replay === true ? { replay: true } : {}) });
       if (prev && !prev.online) record(code, { id: randomUUID(), type: "online", at: now(), sensorId: id, room: s.room });
       broadcast(code, "sensor", s);
       return send(res, 200, { ok: true });

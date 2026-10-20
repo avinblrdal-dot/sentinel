@@ -11,6 +11,7 @@ setup: ## create the Python venv and install web dependencies
 	.venv/bin/pip install -q -r python/requirements.txt
 	.venv/bin/pip install -q -e python
 	cd web && npm install
+	cd server && npm install
 
 test: test-python test-web test-server ## run every test suite
 

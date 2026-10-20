@@ -26,7 +26,13 @@ interface FeedEvent {
   replay?: boolean;
 }
 
-const settings = store("sentinel.family", { household: "", name: "", largeText: false });
+const settings = store("sentinel.family", {
+  household: "", name: "", largeText: false,
+  /** Morning summary: language, AI on or off (off by default), and which window. */
+  lang: "en" as "en" | "hi" | "kn",
+  aiSummary: false,
+  window: "night" as "night" | "12h",
+});
 const root = document.getElementById("app")!;
 const state = { sensors: new Map<string, Sensor>(), events: [] as FeedEvent[], connected: false, sound: false, polling: false };
 let source: EventSource | null = null;
@@ -150,6 +156,118 @@ function pushPanel(): HTMLElement | null {
   const panel = say[push.status]();
   if (panel && push.error) panel.append(h("span", { class: "small" }, ` (${push.error})`));
   return panel;
+}
+
+// ---- last night: summary, numbers, and CSV (server/night.mjs, summary.mjs) ----
+
+interface NightStats {
+  samples: number;
+  replay: boolean;
+  minutesMonitored: number;
+  minutesResting: number;
+  breathing: { typicalBpm: number | null };
+  pauses: { count: number; longestS: number };
+  falls: { alerts: number; cancelledInRoom: number; unanswered: number };
+  wentOffline: number;
+}
+
+interface Night {
+  stats?: NightStats;
+  summary?: { text: string; source: string; lang: string };
+  error?: string;
+  fetchedAt: number;
+  key: string;
+}
+
+const nights = new Map<string, Night>();
+const NIGHT_REFRESH_MS = 10 * 60_000;
+const LANG_NAMES = { en: "English", hi: "हिन्दी", kn: "ಕನ್ನಡ" } as const;
+
+/** "7.5 h", or "12 min" under an hour. Mirrors duration() in server/summary.mjs. */
+const span = (minutes: number) => (minutes < 59.5 ? `${Math.round(minutes)} min` : `${Math.round(minutes / 6) / 10} h`);
+
+/** Last night (8 pm to 10 am, local time), or the last 12 hours for demos. */
+function nightWindow(now = Date.now()): { from: number; to: number } {
+  if (settings.get().window === "12h") return { from: now - 12 * 3600_000, to: now };
+  const end = new Date(now);
+  end.setHours(10, 0, 0, 0);
+  const start = new Date(end);
+  start.setDate(start.getDate() - 1);
+  start.setHours(20, 0, 0, 0);
+  return { from: start.getTime(), to: Math.min(now, end.getTime()) };
+}
+
+function nightQuery(sensorId: string): string {
+  const s = settings.get();
+  const { from, to } = nightWindow();
+  const q = new URLSearchParams({ household: s.household, sensor: sensorId, from: String(from), to: String(to), lang: s.lang });
+  if (s.aiSummary) q.set("ai", "1");
+  return q.toString();
+}
+
+async function loadNight(sensorId: string, force = false) {
+  const s = settings.get();
+  const key = `${s.lang}|${s.aiSummary}|${s.window}`;
+  const have = nights.get(sensorId);
+  if (!force && have && have.key === key && Date.now() - have.fetchedAt < NIGHT_REFRESH_MS) return;
+  nights.set(sensorId, { ...have, fetchedAt: Date.now(), key });
+  try {
+    const res = await fetch(`/api/night?${nightQuery(sensorId)}`, { cache: "no-store" });
+    const body = await res.json();
+    nights.set(sensorId, res.ok ? { ...body, fetchedAt: Date.now(), key } : { error: body.error ?? `HTTP ${res.status}`, fetchedAt: Date.now(), key });
+  } catch (e) {
+    nights.set(sensorId, { error: e instanceof Error ? e.message : String(e), fetchedAt: Date.now(), key });
+  }
+  render();
+}
+
+function changeNightSetting(patch: Partial<ReturnType<typeof settings.get>>) {
+  settings.set({ ...settings.get(), ...patch });
+  for (const id of state.sensors.keys()) void loadNight(id, true);
+  render();
+}
+
+function nightPanel(x: Sensor): HTMLElement {
+  const n = nights.get(x.sensorId);
+  const s = settings.get();
+  const st = n?.stats;
+  const facts = st && st.samples > 0
+    ? [
+      `watched ${span(st.minutesMonitored)}`,
+      `resting ${span(st.minutesResting)}`,
+      st.breathing.typicalBpm ? `about ${Math.round(st.breathing.typicalBpm)} breaths/min` : null,
+      `${st.pauses.count} breathing pause${st.pauses.count === 1 ? "" : "s"}`,
+      `${st.falls.alerts} fall alert${st.falls.alerts === 1 ? "" : "s"}`,
+    ].filter(Boolean).join(" · ")
+    : null;
+  const byAi = n?.summary && n.summary.source !== "basic";
+  return h("div", { class: "panel" },
+    h("div", { class: "panel-head" }, h("span", {}, `${s.window === "12h" ? "Last 12 hours" : "Last night"} · ${x.room || "Room"}`)),
+    n?.error ? h("p", { class: "muted" }, `Couldn't load the summary: ${n.error}`)
+      : !n?.summary ? h("p", { class: "muted" }, "Loading…")
+        : h("p", { class: "night-note", lang: n.summary.lang }, n.summary.text),
+    facts ? h("p", { class: "muted small" }, facts) : null,
+    n?.summary ? h("p", { class: "muted small" }, byAi
+      ? `Written by Claude (${n.summary.source}), an AI model, from the numbers above. Not medical advice.`
+      : "Basic summary from the numbers above. Not medical advice.") : null,
+    h("div", { class: "row" },
+      h("select", { "aria-label": "Summary language", onchange: (e: Event) => changeNightSetting({ lang: (e.target as HTMLSelectElement).value as "en" | "hi" | "kn" }) },
+        ...(Object.entries(LANG_NAMES) as [keyof typeof LANG_NAMES, string][]).map(([code, name]) => h("option", { value: code, selected: code === s.lang }, name))),
+      h("select", { "aria-label": "Time window", onchange: (e: Event) => changeNightSetting({ window: (e.target as HTMLSelectElement).value as "night" | "12h" }) },
+        h("option", { value: "night", selected: s.window === "night" }, "Last night"),
+        h("option", { value: "12h", selected: s.window === "12h" }, "Last 12 hours")),
+      h("a", { class: "button", href: `/api/night.csv?${nightQuery(x.sensorId)}`, download: "" }, "Download data (CSV)"),
+    ),
+    h("label", { class: "check" },
+      h("input", { type: "checkbox", checked: s.aiSummary, onchange: (e: Event) => changeNightSetting({ aiSummary: (e.target as HTMLInputElement).checked }) }),
+      " Write the summary with AI. This sends last night's numbers and the room's name (never audio) to Anthropic's Claude.",
+    ),
+    n?.summary?.source === "basic" && st && st.samples > 0 && (s.aiSummary || s.lang !== "en")
+      ? h("p", { class: "muted small" }, s.aiSummary
+        ? "AI summaries aren't turned on for this relay, so this is the basic summary, in English."
+        : `The basic summary is in English. Turn on AI to get it in ${LANG_NAMES[s.lang]}.`)
+      : null,
+  );
 }
 
 const WORDS: Record<string, string> = {
@@ -355,6 +473,10 @@ function render() {
     ));
   }
   main.append(h("h2", { style: "margin-top:16px" }, "Rooms"), rooms);
+  for (const x of sensors) {
+    void loadNight(x.sensorId);
+    main.append(nightPanel(x));
+  }
 
   const log = h("ul", { class: "log" });
   const shown = state.events.slice(0, 25);

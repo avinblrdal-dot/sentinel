@@ -402,6 +402,8 @@ function startHeartbeat() {
       presence: st?.presence ?? "calibrating",
       bpm: st?.breathing?.detected ? Math.round(st.breathing.bpm * 10) / 10 : null,
       motionDb: st?.motionDb ?? -60,
+      // Replayed recordings must never count as a real night.
+      replay: app.replay !== null,
       battery,
       ...(charging === null ? {} : { charging }),
     } as never);

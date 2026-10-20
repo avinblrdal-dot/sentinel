@@ -283,3 +283,8 @@ nav.tabs button[aria-current="page"] { color: var(--brand); background: var(--br
 .large .overlay.fall .say { font-size: clamp(46px, 12vw, 78px); }
 
 @media (prefers-reduced-motion: reduce) { .pacer { animation-duration: 0s !important; } }
+
+/* Family page: last night's summary */
+.night-note { font-size: 1.15rem; line-height: 1.5; margin: 6px 0 10px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 0.95rem; color: var(--muted); }
+label.check input { width: auto; flex: none; margin-top: 4px; }

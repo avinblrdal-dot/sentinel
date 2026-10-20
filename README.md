@@ -44,6 +44,20 @@ make relay      # prints the https://<your-ip>:8443 addresses
 2. Go to **Check phone** and run the check. Don't trust a phone that fails it.
 3. On a **family phone**, open `https://<your-ip>:8443/family` and enter the same household code. Tap **Turn on phone alerts** so falls reach the phone even with the page closed (on iPhone, first Share → Add to Home Screen and open it from there).
 
+### AI morning summaries (optional)
+
+Off by default. To let the family page write summaries with Claude, start the
+relay with summaries on and Anthropic credentials available
+(`ANTHROPIC_API_KEY`, or a profile from `ant auth login`):
+
+```bash
+SENTINEL_AI_SUMMARIES=1 make relay
+```
+
+Then tick **Write the summary with AI** on the family page. Each summary is
+one short request to `claude-opus-5-5` and costs about a cent. See
+`docs/DESIGN.md`, "Morning summaries," for exactly what is sent.
+
 ## Repository
 
 ```
@@ -78,7 +92,7 @@ the bugs the tests caught.
 |---|---|---|
 | `python/tests` | 51 | DSP against simulator ground truth: range, phase-to-mm, breathing rate, pauses, Doppler speed, events, features (including scene change), model export, paced-breathing accuracy, audible-sound detection |
 | `web/test` | 46 | FFT vs. naive DFT; parity with Python at every stage; the streaming pipeline end to end on simulated audio; the relay offline queue; WAV/ZIP formats; room calibration; the automatic phone check |
-| `server/test` | 25 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation; Web Push encryption against the RFC 8291 example, VAPID signatures, the push-service allowlist, delivery and unsubscribe |
+| `server/test` | 39 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation; Web Push encryption against the RFC 8291 example, VAPID signatures, the push-service allowlist, delivery and unsubscribe; night statistics, the CSV export, and morning summaries with the model stubbed out |
 
 ## Common tasks
 
@@ -91,8 +105,11 @@ cd python && ../.venv/bin/python scripts/train.py --data ../data/real --group-by
 
 ## Third-party code
 
-Runtime: **none** in the browser app or the relay server. Everything in
-`web/src` and `server/` is project code, plus browser and Node built-ins.
+Runtime: **none** in the browser app. The relay has one **optional**
+dependency, Anthropic's SDK (`@anthropic-ai/sdk`, MIT), used only for AI
+morning summaries; without it, everything else works and the family page
+shows the basic summary. Everything else in `web/src` and `server/` is project
+code, plus browser and Node built-ins.
 
 Development and research only:
 
@@ -100,6 +117,7 @@ Development and research only:
 |---|---|---|
 | NumPy, SciPy | signal processing in the reference implementation | BSD-3 |
 | scikit-learn | training the classifier (the exported model runs on our own code) | BSD-3 |
+| PyTorch | training the neural network (the app runs it with our own TypeScript, `web/src/dsp/nn.ts`) | BSD-3 |
 | Matplotlib | analysis plots | PSF-style |
 | sounddevice | laptop audio for feasibility tests | MIT |
 | pytest | Python tests | MIT |
