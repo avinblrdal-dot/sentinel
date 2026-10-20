@@ -129,6 +129,12 @@ def main():
               "they do not measure real-world performance."]
     Path(args.report).parent.mkdir(parents=True, exist_ok=True)
     Path(args.report).write_text("\n".join(lines) + "\n")
+    Path(args.report).with_suffix(".json").write_text(json.dumps({
+        "models": {kind: name for kind, name, _ in kinds},
+        "cases": [{"case": case, "should_alert": should, "n": n, "no_event": missed,
+                   **{kind: {"alerts": r[0], "lo": r[1], "hi": r[2]} for kind, r in result.items()}}
+                  for case, should, n, missed, result in rows],
+    }, indent=1))
     print(f"report -> {args.report}")
 
 

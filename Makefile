@@ -1,7 +1,7 @@
 # Sentinel: common tasks. Run `make help`.
 PY := "$(CURDIR)/.venv/bin/python"
 
-.PHONY: help setup test test-python test-web test-server fixtures synth train-synth train-nn scenario build demo relay cert tunnel clean-data
+.PHONY: help setup test test-python test-web test-server fixtures synth train-synth train-nn figures scenario build demo relay cert tunnel clean-data
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ build: ## production build of the web app
 
 train-nn: ## train and compare the neural network (needs `make synth` or real data)
 	cd python && $(PY) scripts/train_nn.py --data ../data/synthetic
+
+figures: ## draw the video and report figures (after train-nn)
+	cd python && $(PY) scripts/stress_test.py && $(PY) scripts/make_figures.py
 
 scenario: build ## simulate a night for the replay demo
 	cd python && $(PY) scripts/make_scenario.py --out ../web/dist/samples/scenario.wav

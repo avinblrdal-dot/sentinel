@@ -9,4 +9,5 @@ server/certs/
 data/
 *.png
 !web/public/*.png
+!docs/video/figures/*.png
 .DS_Store
