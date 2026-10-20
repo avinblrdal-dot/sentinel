@@ -20,6 +20,7 @@ from sentinel.events import segment
 from sentinel.dataset import echo_magnitudes
 from sentinel.features import FEATURE_NAMES, event_features, scene_change_db, scene_windows
 from sentinel.model import load_model, predict_proba
+from sentinel.nn import available_hops, event_window, forward_numpy, raw_channels, window_spec
 from sentinel.ranging import RangeProcessor, align, find_direct_path
 from sentinel.respiration import (
     PauseDetector, band_energy, circle_fit, displacement, estimate_rate, moving_rms, presence_db,
@@ -38,6 +39,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="../web/test/fixtures")
     ap.add_argument("--model", default="../web/public/model.json")
+    ap.add_argument("--nn", default="../web/public/nn.json")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -136,13 +138,27 @@ def main():
     probe = np.vstack([x, np.random.default_rng(0).normal(0, 2, (5, k))])
     mdl = {"x": probe.tolist(), "proba": predict_proba(model, probe).tolist()}
 
+    # Neural network: its input window and output for each event in the fall take.
+    net = json.loads(Path(args.nn).read_text())
+    w = window_spec(cfg, d.hop_rate)
+    raw = raw_channels(ms)
+    nnfx = {"window": {"pre": w.pre, "length": w.length, "down": w.down}, "events": []}
+    for s, sc in zip(spans, scene):
+        avail = available_hops(s, cfg, d.hop_rate, len(ms))
+        x = event_window(raw, s.start, avail, cfg, w)
+        nnfx["events"].append({"start": s.start, "available": avail, "scene_db": sc["db"],
+                               "x": x.tolist(), "proba": forward_numpy(net, x, sc["db"]).tolist()})
+    # And one window that runs off both ends of the recording.
+    x = event_window(raw, 3, 40, cfg, w)
+    nnfx["edge"] = {"start": 3, "available": 40, "x": x.tolist(), "proba": forward_numpy(net, x, -20.0).tolist()}
+
     # Audible leakage: half a second through a slightly nonlinear speaker.
     t = np.arange(int(0.5 * d.fs)) / d.fs
     xa = tx_continuous(t, cfg, d)
     xa = np.round(xa + 0.01 * xa * xa + 2e-4 * np.random.default_rng(4).standard_normal(len(t)), 7)
     aud = {"x": xa.tolist(), "n": d.n, "fs": d.fs, "leak_db": audible_leak_db(xa, d.n, d.fs)}
 
-    for name, obj in (("derived", derived), ("audibility", aud), ("waveform", {"frame": frame.tolist(), "chirp": chirp.tolist()}),
+    for name, obj in (("derived", derived), ("audibility", aud), ("nn", nnfx), ("waveform", {"frame": frame.tolist(), "chirp": chirp.tolist()}),
                       ("respiration", resp), ("doppler", dop), ("model", mdl)):
         (out / f"{name}.json").write_text(json.dumps(obj))
         print(f"{name}.json  {(out / f'{name}.json').stat().st_size / 1024:.0f} KB")

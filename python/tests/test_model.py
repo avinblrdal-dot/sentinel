@@ -5,7 +5,7 @@ import pytest
 
 from sentinel.features import FEATURE_NAMES
 from sentinel.model import (
-    CLASSES, _export, _fit, choose_threshold, load_model, predict_proba, save_model,
+    CLASSES, MAX_THRESHOLD, _export, _fit, choose_threshold, load_model, predict_proba, save_model,
     train_and_evaluate,
 )
 
@@ -64,3 +64,10 @@ def test_save_load_round_trip(rng, tmp_path):
     path.write_text(json.dumps(bad))
     with pytest.raises(ValueError):
         load_model(path)
+
+
+def test_a_confident_model_never_needs_more_than_the_cap():
+    # Falls all at 0.995, non-falls near 0: the 95% rule alone would say 0.995.
+    p = np.r_[np.full(40, 0.995), np.full(60, 0.01)]
+    is_fall = np.r_[np.ones(40, bool), np.zeros(60, bool)]
+    assert choose_threshold(p, is_fall, 0.95) == MAX_THRESHOLD

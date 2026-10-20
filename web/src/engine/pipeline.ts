@@ -13,6 +13,7 @@ import { DopplerProcessor, type HopMotion } from "../dsp/doppler";
 import { EventSegmenter, type EventSpan } from "../dsp/events";
 import { eventFeatures, FEATURE_NAMES, sceneChangeDb, sceneWindow } from "../dsp/features";
 import { predictProba, type SentinelModel } from "../dsp/model";
+import { eventWindow, predictNetwork, windowSpec, type SentinelNetwork, type Window } from "../dsp/nn";
 import { DirectPathFinder, RangeProcessor } from "../dsp/ranging";
 import {
   BandEnergy, displacement, estimateRate, movingRms, PauseDetector, presenceDb,
@@ -40,9 +41,12 @@ export interface RoomState {
   pauseSince: number | null;
 }
 
+/** Which model made the call: the neural network if loaded, else logistic regression. */
+export type DecidedBy = "neural network" | "logistic regression";
+
 export type SentinelEvent =
-  | { type: "activity"; t: number; label: string; probabilities: Record<string, number>; features: Record<string, number> }
-  | { type: "fall_suspected"; t: number; probability: number; probabilities: Record<string, number>; features: Record<string, number> }
+  | { type: "activity"; t: number; label: string; probabilities: Record<string, number>; features: Record<string, number>; decidedBy?: DecidedBy; secondOpinion?: Record<string, number> }
+  | { type: "fall_suspected"; t: number; probability: number; probabilities: Record<string, number>; features: Record<string, number>; decidedBy: DecidedBy; secondOpinion?: Record<string, number> }
   | { type: "breathing_pause"; t: number; startS: number; endS: number; durationS: number };
 
 class ComplexRing {
@@ -78,6 +82,8 @@ export class SentinelPipeline {
   private readonly segmenter: EventSegmenter;
   private readonly pauses: PauseDetector;
   private model: SentinelModel | null;
+  private network: SentinelNetwork | null;
+  private readonly nnWindow: Window;
 
   // Sample ring: holds the last 2n samples, which covers both a full frame
   // and a full Doppler window ending at any hop.
@@ -120,10 +126,12 @@ export class SentinelPipeline {
   private eventListeners: ((e: SentinelEvent) => void)[] = [];
   private hopListeners: ((energyDb: number) => void)[] = [];
 
-  constructor(cfg: SentinelConfig, fs: number, model: SentinelModel | null = null) {
+  constructor(cfg: SentinelConfig, fs: number, model: SentinelModel | null = null, network: SentinelNetwork | null = null) {
     this.cfg = cfg;
     this.d = derive(cfg, fs);
     this.model = model;
+    this.network = network;
+    this.nnWindow = windowSpec(cfg, this.d.hopRate);
     const d = this.d;
     this.range = new RangeProcessor(cfg, d);
     this.doppler = new DopplerProcessor(cfg, d);
@@ -150,6 +158,10 @@ export class SentinelPipeline {
 
   setModel(model: SentinelModel | null) {
     this.model = model;
+  }
+
+  setNetwork(network: SentinelNetwork | null) {
+    this.network = network;
   }
 
   onState(cb: (s: RoomState) => void): () => void {
@@ -292,12 +304,13 @@ export class SentinelPipeline {
       return false;
     });
 
-    // Trim history we can no longer need, keeping index math simple.
+    // Trim history we can no longer need, keeping index math simple. The
+    // network looks back nnWindow.pre hops before an event starts.
     const excess = this.hist.energyDb.length - this.keepHops;
     const oldestNeeded = Math.min(
       this.segmenter.start ?? Infinity,
       ...this.pending.map((s) => s.start),
-    ) - 2 - this.hopBase;
+    ) - this.nnWindow.pre - 2 - this.hopBase;
     const drop = Math.min(excess, Math.max(0, oldestNeeded));
     if (drop > 256) {
       for (const k of Object.keys(this.hist) as (keyof typeof this.hist)[]) this.hist[k].splice(0, drop);
@@ -339,29 +352,37 @@ export class SentinelPipeline {
   private classify(span: EventSpan) {
     const rel = { start: span.start - this.hopBase, end: span.end - this.hopBase, active: span.active };
     const series = { ...this.hist, hopRate: this.d.hopRate };
-    const x = eventFeatures(series, rel, this.cfg, this.sceneDb(span));
+    const sceneDb = this.sceneDb(span);
+    const x = eventFeatures(series, rel, this.cfg, sceneDb);
     const features = Object.fromEntries(FEATURE_NAMES.map((n, i) => [n, x[i]]));
     const t = span.start / this.d.hopRate;
-    if (!this.model) {
+    const named = (classes: string[], p: ArrayLike<number>) => Object.fromEntries(classes.map((c, i) => [c, p[i]]));
+    const lr = this.model ? named(this.model.classes, predictProba(this.model, x)) : null;
+    let nn: Record<string, number> | null = null;
+    if (this.network) {
+      // Everything the app has at this moment: up to and including this hop.
+      const available = this.hist.energyDb.length;
+      const input = eventWindow(this.hist, rel.start, available, this.cfg, this.nnWindow);
+      nn = named(this.network.classes, predictNetwork(this.network, input, sceneDb));
+    }
+    // The network decides when it's loaded: in the stress test it caught
+    // more slow and partial falls with no more false alarms. Logistic
+    // regression is the fallback, and a second opinion shown on screen.
+    const probabilities = nn ?? lr;
+    if (!probabilities) {
       this.emit({ type: "activity", t, label: "unclassified", probabilities: {}, features });
       return;
     }
-    const p = predictProba(this.model, x);
-    const probabilities = Object.fromEntries(this.model.classes.map((c, i) => [c, p[i]]));
+    const decidedBy: DecidedBy = nn ? "neural network" : "logistic regression";
+    const threshold = nn ? this.network!.fall_threshold : this.model!.fall_threshold;
+    const secondOpinion = nn && lr ? lr : undefined;
     const fallP = probabilities.fall ?? 0;
     const still = features.post_stillness;
-    if (fallP >= this.model.fall_threshold && still >= this.cfg.alerts.min_post_stillness) {
-      this.emit({ type: "fall_suspected", t, probability: fallP, probabilities, features });
+    if (fallP >= threshold && still >= this.cfg.alerts.min_post_stillness) {
+      this.emit({ type: "fall_suspected", t, probability: fallP, probabilities, features, decidedBy, secondOpinion });
     } else {
-      let label = this.model.classes[0];
-      let bestP = -1;
-      this.model.classes.forEach((c, i) => {
-        if (p[i] > bestP) {
-          bestP = p[i];
-          label = c;
-        }
-      });
-      this.emit({ type: "activity", t, label, probabilities, features });
+      const label = Object.entries(probabilities).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+      this.emit({ type: "activity", t, label, probabilities, features, decidedBy, secondOpinion });
     }
   }
 

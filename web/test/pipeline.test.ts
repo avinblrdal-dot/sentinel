@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../src/dsp/config";
 import { validateModel } from "../src/dsp/model";
+import { validateNetwork } from "../src/dsp/nn";
 import { SentinelPipeline, type RoomState, type SentinelEvent } from "../src/engine/pipeline";
 import modelJson from "../public/model.json";
+import nnJson from "../public/nn.json";
 import { breathingAt, moverAt, passerAt, simulate, staticAt } from "./sim";
 
 function run(pipe: SentinelPipeline, audio: Float32Array, chunk = 512) {
@@ -56,6 +58,23 @@ describe("SentinelPipeline", () => {
     // would mean the before/after windows were missing).
     expect(e.features.scene_change_db).toBeLessThan(0);
     expect(e.features.scene_change_db).toBeGreaterThan(-30);
+  });
+
+  it("lets the neural network decide, with logistic regression as a second opinion", () => {
+    const pipe = new SentinelPipeline(CONFIG, 48000, validateModel(modelJson), validateNetwork(nnJson));
+    const body = [
+      moverAt(2.2, -2.4, 3.0, 3.5, 0.03),
+      moverAt(2.25, -1.8, 3.0, 3.55, 0.04),
+      moverAt(2.3, -1.2, 3.0, 3.6, 0.02),
+    ];
+    const { events } = run(pipe, simulate(pipe.d, 9.5, [...clutter, ...body], { latency: 500, seed: 2 }));
+    const motion = events.filter((e) => e.type === "activity" || e.type === "fall_suspected") as Extract<SentinelEvent, { type: "activity" | "fall_suspected" }>[];
+    expect(motion.length).toBe(1);
+    const e = motion[0];
+    expect(e.decidedBy).toBe("neural network");
+    expect(Object.values(e.probabilities).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    expect(e.secondOpinion).toBeDefined();
+    expect(Object.values(e.secondOpinion!).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
   });
 
   it("sees that something which ran through and left did not change the room", () => {

@@ -3,4 +3,5 @@ scipy>=1.11
 scikit-learn>=1.4
 pytest>=8
 matplotlib>=3.8
+torch>=2.4          # training the neural network only; the app runs it without PyTorch
 sounddevice>=0.4

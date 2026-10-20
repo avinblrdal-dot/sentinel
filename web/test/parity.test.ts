@@ -9,6 +9,7 @@ import { DopplerProcessor } from "../src/dsp/doppler";
 import { segment } from "../src/dsp/events";
 import { eventFeatures, sceneChangeDb, sceneWindow } from "../src/dsp/features";
 import { predictProba, validateModel } from "../src/dsp/model";
+import { eventWindow, predictNetwork, validateNetwork, windowSpec } from "../src/dsp/nn";
 import { RangeProcessor } from "../src/dsp/ranging";
 import {
   BandEnergy, circleFit, displacement, estimateRate, movingRms, PauseDetector, presenceDb,
@@ -16,6 +17,7 @@ import {
 import { txFrame } from "../src/dsp/waveform";
 import { expectClose, fixture } from "./helpers";
 import modelJson from "../public/model.json";
+import nnJson from "../public/nn.json";
 
 const d = derive(CONFIG, 48000);
 
@@ -160,5 +162,36 @@ describe("model", () => {
 
   it("rejects a model with a different feature set", () => {
     expect(() => validateModel({ ...modelJson, feature_names: [...modelJson.feature_names].reverse() })).toThrow();
+  });
+});
+
+describe("neural network", () => {
+  const fx = fixture("nn");
+  const dop = fixture("doppler");
+  const net = validateNetwork(nnJson);
+  const ms = { energyDb: dop.energy_db, vPos: dop.v_pos, vNeg: dop.v_neg, eApproach: dop.e_approach, eRecede: dop.e_recede };
+  const w = windowSpec(CONFIG, d.hopRate);
+
+  it("uses the same window as Python", () => {
+    expect(w).toEqual(fx.window);
+  });
+
+  it("builds the same input for each event", () => {
+    for (const e of [...fx.events, fx.edge]) {
+      const x = eventWindow(ms, e.start, e.available, CONFIG, w);
+      x.forEach((row, c) => expectClose(row, e.x[c], 1e-12, 1e-12));
+    }
+  });
+
+  it("gives the same probabilities as Python", () => {
+    for (const e of fx.events) {
+      expectClose(predictNetwork(net, e.x.map((r: number[]) => Float64Array.from(r)), e.scene_db), e.proba, 1e-9, 1e-12);
+    }
+    const g = fx.edge;
+    expectClose(predictNetwork(net, g.x.map((r: number[]) => Float64Array.from(r)), -20), g.proba, 1e-9, 1e-12);
+  });
+
+  it("rejects a network built for different inputs", () => {
+    expect(() => validateNetwork({ ...nnJson, channels: ["a", "b"] })).toThrow();
   });
 });

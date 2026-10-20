@@ -78,6 +78,12 @@
     "scene_before_s": 1.0,
     "scene_after_s": 1.0
   },
+  "nn": {
+    "pre_s": 0.5,
+    "window_s": 6.5,
+    "downsample": 2,
+    "energy_clip_db": [-10.0, 50.0]
+  },
   "alerts": {
     "fall_probability": 0.5,
     "min_post_stillness": 0.5,

@@ -79,57 +79,89 @@ def _export(scaler, clf, classes, threshold, meta) -> dict:
     }
 
 
+# Never require more confidence than this. A model that thinks a movement is
+# more likely a fall than not always gets to ask "Did you fall?".
+MAX_THRESHOLD = 0.5
+
+
 def choose_threshold(p_fall: np.ndarray, is_fall: np.ndarray, target_sensitivity: float) -> float:
-    """Highest threshold that still catches target_sensitivity of falls.
+    """Highest threshold that still catches target_sensitivity of falls,
+    capped at MAX_THRESHOLD.
 
     For a safety device a missed fall costs far more than a false alarm (the
     person can cancel a false alarm during the countdown), so we fix
     sensitivity and accept whatever false-alarm rate that implies -- and
     report it honestly.
+
+    The cap matters for a confident model. On data it separates perfectly,
+    the 95% rule alone puts the threshold at the confidence of its least
+    confident fall, which can be 0.99; a real fall that looks slightly
+    different from the training data, at 0.97, would then be missed.
     """
     falls = np.sort(p_fall[is_fall])
     if len(falls) == 0:
-        return 0.5
+        return MAX_THRESHOLD
     k = int(np.floor((1.0 - target_sensitivity) * len(falls)))
-    return float(min(falls[k], 0.99))
+    return float(min(falls[k], MAX_THRESHOLD))
+
+
+def cv_folds(y: np.ndarray, groups: np.ndarray) -> tuple[list, str]:
+    """Hold out one group at a time; with fewer than 3 groups, 5 random folds."""
+    uniq = np.unique(groups)
+    if len(uniq) >= 3:
+        return [(groups != g, groups == g) for g in uniq], f"leave-one-group-out ({len(uniq)} groups)"
+    rng = np.random.default_rng(0)
+    fold_id = rng.integers(0, 5, len(y))
+    return [(fold_id != f, fold_id == f) for f in range(5)], "5-fold (fewer than 3 groups: results are optimistic)"
+
+
+def cross_val_proba(x: np.ndarray, y: np.ndarray, groups: np.ndarray, c: float = 1.0):
+    """Every take's class probabilities from a model that never saw its group."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=int)
+    folds, scheme = cv_folds(y, np.asarray(groups))
+    probs = np.zeros((len(y), len(CLASSES)))
+    for tr, te in folds:
+        if te.sum() == 0 or len(np.unique(y[tr])) < 2:
+            continue
+        scaler, clf = _fit(x[tr], y[tr], c)
+        probs[te] = predict_proba(_export(scaler, clf, CLASSES, 0.5, {}), x[te])
+    return probs, scheme
+
+
+def fall_metrics(probs: np.ndarray, y: np.ndarray, target_sensitivity: float = 0.95) -> dict:
+    """Threshold, sensitivity, specificity, AUC, and confusion for one set of
+    cross-validated probabilities. Shared by every model so they're compared
+    the same way."""
+    from sklearn.metrics import confusion_matrix, roc_auc_score
+
+    is_fall = y == CLASSES.index("fall")
+    p_fall = probs[:, CLASSES.index("fall")]
+    threshold = choose_threshold(p_fall, is_fall, target_sensitivity)
+    pred = p_fall >= threshold
+    tp, fn = int((pred & is_fall).sum()), int((~pred & is_fall).sum())
+    fp, tn = int((pred & ~is_fall).sum()), int((~pred & ~is_fall).sum())
+    return {
+        "accuracy": float((probs.argmax(1) == y).mean()),
+        "confusion": confusion_matrix(y, probs.argmax(1), labels=range(len(CLASSES))).tolist(),
+        "fall_threshold": threshold,
+        "fall_sensitivity": tp / max(tp + fn, 1),
+        "fall_specificity": tn / max(tn + fp, 1),
+        "fall_auc": float(roc_auc_score(is_fall, p_fall)) if 0 < is_fall.sum() < len(y) else None,
+    }
 
 
 def train_and_evaluate(
     x: np.ndarray, y: np.ndarray, groups: np.ndarray, *,
     c: float = 1.0, target_sensitivity: float = 0.95, meta: dict | None = None,
 ) -> TrainResult:
-    from sklearn.metrics import confusion_matrix, roc_auc_score
-
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=int)
-    groups = np.asarray(groups)
-    uniq = np.unique(groups)
-    probs = np.zeros((len(y), len(CLASSES)))
-
-    if len(uniq) >= 3:
-        folds = [(groups != g, groups == g) for g in uniq]
-        scheme = f"leave-one-group-out ({len(uniq)} groups)"
-    else:
-        rng = np.random.default_rng(0)
-        fold_id = rng.integers(0, 5, len(y))
-        folds = [(fold_id != f, fold_id == f) for f in range(5)]
-        scheme = "5-fold (fewer than 3 groups: results are optimistic)"
-
-    for tr, te in folds:
-        if te.sum() == 0 or len(np.unique(y[tr])) < 2:
-            continue
-        scaler, clf = _fit(x[tr], y[tr], c)
-        m = _export(scaler, clf, CLASSES, 0.5, {})
-        probs[te] = predict_proba(m, x[te])
+    probs, scheme = cross_val_proba(x, y, groups, c)
 
     is_fall = y == CLASSES.index("fall")
-    p_fall = probs[:, CLASSES.index("fall")]
-    threshold = choose_threshold(p_fall, is_fall, target_sensitivity)
-    pred_fall = p_fall >= threshold
-    tp = int((pred_fall & is_fall).sum())
-    fn = int((~pred_fall & is_fall).sum())
-    fp = int((pred_fall & ~is_fall).sum())
-    tn = int((~pred_fall & ~is_fall).sum())
+    metrics = fall_metrics(probs, y, target_sensitivity)
+    threshold = metrics["fall_threshold"]
 
     # Baseline: a single physical rule, to show what the model adds.
     peak = x[:, FEATURE_NAMES.index("peak_speed")]
@@ -138,12 +170,7 @@ def train_and_evaluate(
         "scheme": scheme,
         "n": int(len(y)),
         "class_counts": {c_: int((y == i).sum()) for i, c_ in enumerate(CLASSES)},
-        "accuracy": float((probs.argmax(1) == y).mean()),
-        "confusion": confusion_matrix(y, probs.argmax(1), labels=range(len(CLASSES))).tolist(),
-        "fall_threshold": threshold,
-        "fall_sensitivity": tp / max(tp + fn, 1),
-        "fall_specificity": tn / max(tn + fp, 1),
-        "fall_auc": float(roc_auc_score(is_fall, p_fall)) if 0 < is_fall.sum() < len(y) else None,
+        **metrics,
         "rule_peak_speed_1p5": {
             "sensitivity": float((rule & is_fall).sum() / max(is_fall.sum(), 1)),
             "specificity": float((~rule & ~is_fall).sum() / max((~is_fall).sum(), 1)),

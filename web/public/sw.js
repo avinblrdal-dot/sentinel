@@ -4,9 +4,9 @@
 // so Sentinel still opens if the internet drops.
 // Nothing under /api/ is ever cached: alerts and status must always be live,
 // and a stale answer there would be worse than no answer.
-const CACHE = "sentinel-shell-v2";
+const CACHE = "sentinel-shell-v3";
 const PAGES = ["/", "/family"];
-const STATIC = ["/model.json", "/capture-worklet.js", "/logo.svg", "/icon.svg", "/icon-192.png",
+const STATIC = ["/model.json", "/nn.json", "/capture-worklet.js", "/logo.svg", "/icon.svg", "/icon-192.png",
   "/manifest-sensor.webmanifest", "/manifest-family.webmanifest"];
 
 async function precache() {
@@ -42,7 +42,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetchAndStore(e.request)));
     return;
   }
-  // Pages and the model: network first so updates arrive, cache when offline.
+  // Pages and the models: network first so updates arrive, cache when offline.
   e.respondWith(fetchAndStore(e.request).catch(async () => (await caches.match(e.request)) || caches.match(url.pathname === "/family" || url.pathname === "/family.html" ? "/family" : "/")));
 });
 

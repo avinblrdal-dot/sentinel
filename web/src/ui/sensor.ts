@@ -6,6 +6,7 @@ import { KeepAwake } from "../audio/wakelock";
 import { CONFIG } from "../dsp/config";
 import { BAND_ORDER, withBand, type BandName } from "../dsp/bands";
 import { validateModel, type SentinelModel } from "../dsp/model";
+import { validateNetwork, type SentinelNetwork } from "../dsp/nn";
 import { newCheckState, nextCheckStep, type CheckState } from "../engine/autocheck";
 import { settledReading, updateCalibration, type RoomCalibration } from "../engine/calibration";
 import { SentinelPipeline, type RoomState, type SentinelEvent } from "../engine/pipeline";
@@ -73,6 +74,7 @@ const app = {
   relay: null as RelayClient | null,
   link: { status: "ok" as LinkStatus, queued: 0 },
   model: null as SentinelModel | null,
+  network: null as SentinelNetwork | null,
   awake: new KeepAwake(),
   state: null as RoomState | null,
   log: [] as { at: number; text: string; alert?: boolean }[],
@@ -139,6 +141,21 @@ async function loadModel(): Promise<SentinelModel | null> {
   }
 }
 
+/** The neural network. Optional: without it, logistic regression decides. */
+async function loadNetwork(): Promise<SentinelNetwork | null> {
+  try {
+    const res = await fetch(`${import.meta.env.BASE_URL}nn.json`, { cache: "no-cache" });
+    return validateNetwork(await res.json());
+  } catch (e) {
+    console.warn("no neural network, using logistic regression:", e);
+    return null;
+  }
+}
+
+async function loadModels() {
+  [app.model, app.network] = await Promise.all([loadModel(), loadNetwork()]);
+}
+
 async function start() {
   if (!window.isSecureContext) {
     app.error = "The microphone needs a secure page. Open this app over https:// (see the README), not http://.";
@@ -146,7 +163,7 @@ async function start() {
     return;
   }
   try {
-    app.model = await loadModel();
+    await loadModels();
     const engine = new AudioEngine();
     app.report = await engine.start(deviceCfg, onSamples, { levelDb: settings.get().levelDb ?? 0 });
     app.engine = engine;
@@ -181,7 +198,7 @@ function wire(fs: number) {
 }
 
 function rebuildPipeline(fs: number) {
-  const pipe = new SentinelPipeline(deviceCfg, fs, app.model);
+  const pipe = new SentinelPipeline(deviceCfg, fs, app.model, app.network);
   pipe.onState((st) => {
     app.state = st;
     const m = app.measuring;
@@ -209,7 +226,7 @@ async function replay(bytes: ArrayBuffer, name: string) {
   const s = settings.get();
   settings.set({ ...s, room: s.room || "Replay" });
   const wav = decodeWav(bytes);
-  app.model = await loadModel();
+  await loadModels();
   wire(wav.fs);
   const chunk = 512;
   let pos = 0;
@@ -324,7 +341,11 @@ function onPipelineEvent(e: SentinelEvent) {
   } else if (e.type === "activity") {
     note(SAID[e.label] ?? "moved");
   }
+  if (e.type === "activity" || e.type === "fall_suspected") lastDecision = e;
 }
+
+/** The last classified event, for the About screen's "how it decided" panel. */
+let lastDecision: Extract<SentinelEvent, { type: "activity" | "fall_suspected" }> | null = null;
 
 function beginCountdown(e: Extract<SentinelEvent, { type: "fall_suspected" }>) {
   const left = CONFIG.alerts.cancel_window_s;
@@ -608,9 +629,10 @@ function monitorScreen(): HTMLElement {
   const warn = app.report && !app.report.rawConfirmed
     ? h("p", { class: "notice" }, "This browser did not confirm that its audio processing is off. Run Check phone before relying on it.")
     : null;
-  const synthetic = app.model?.training?.synthetic
+  const decider = app.network ?? app.model;
+  const synthetic = decider?.training?.synthetic
     ? h("p", { class: "notice" }, "The fall model was trained on simulated data only and has not been validated on real falls.")
-    : !app.model ? h("p", { class: "notice" }, "No fall model loaded. Motion is tracked but not classified.") : null;
+    : !decider ? h("p", { class: "notice" }, "No fall model loaded. Motion is tracked but not classified.") : null;
   const checkFailed = app.check && (app.check.band.verdict === "fail" || app.check.raw.verdict === "fail")
     ? h("p", { class: "notice" }, "This phone did not pass its own check, so it may not be able to sense the room. Open Check phone.")
     : null;
@@ -832,6 +854,26 @@ function recordScreen(): HTMLElement {
   );
 }
 
+/** How the two models scored the last movement: shows the network at work. */
+function decisionPanel(): HTMLElement | null {
+  const e = lastDecision;
+  if (!e) return null;
+  const pct = (v?: number) => (v == null ? "—" : `${(v * 100).toFixed(0)}%`);
+  const top = (p: Record<string, number>) => Object.entries(p).sort((a, b) => b[1] - a[1])[0];
+  const [label, p] = top(e.probabilities);
+  return h("div", { class: "panel" },
+    h("div", { class: "panel-head" }, h("span", {}, "Last movement")),
+    h("div", { class: "result" },
+      h("span", {}, "Decided by"), h("span", { class: "num" }, e.decidedBy ?? "—"),
+      h("span", {}, "Its answer"), h("span", { class: "num" }, `${label} (${pct(p)})`),
+      h("span", {}, "Chance it was a fall"), h("span", { class: "num" }, pct(e.probabilities.fall)),
+      e.secondOpinion ? h("span", {}, "Backup model says fall") : null,
+      e.secondOpinion ? h("span", { class: "num" }, pct(e.secondOpinion.fall)) : null,
+      h("span", {}, "Top speed"), h("span", { class: "num" }, `${e.features.peak_speed.toFixed(1)} m/s`),
+    ),
+  );
+}
+
 function infoScreen(): HTMLElement {
   const m = app.model;
   const rep = m?.training?.report as { fall_sensitivity?: number; fall_specificity?: number; scheme?: string; n?: number } | undefined;
@@ -841,13 +883,16 @@ function infoScreen(): HTMLElement {
       h("div", { class: "result" },
         h("span", {}, "App version"), h("span", { class: "num" }, APP_VERSION),
         h("span", {}, "Signal config"), h("span", { class: "num" }, `v${CONFIG.version}`),
-        h("span", {}, "Fall model"), h("span", { class: "num" }, m ? (m.training?.synthetic ? "simulated data" : "real recordings") : "none"),
+        h("span", {}, "Fall model"), h("span", { class: "num" }, app.network ? `neural network, ${app.network.n_weights.toLocaleString()} weights` : m ? "logistic regression" : "none"),
+        h("span", {}, "Backup model"), h("span", { class: "num" }, app.network && m ? "logistic regression, 11 features" : "—"),
+        h("span", {}, "Trained on"), h("span", { class: "num" }, (app.network ?? m)?.training?.synthetic ? "simulated data" : (app.network ?? m) ? "real recordings" : "—"),
         h("span", {}, "Trained"), h("span", { class: "num" }, m?.training?.trained_at?.slice(0, 10) ?? "—"),
         h("span", {}, "Falls caught (cross-val)"), h("span", { class: "num" }, rep?.fall_sensitivity != null ? `${(rep.fall_sensitivity * 100).toFixed(0)}%` : "—"),
         h("span", {}, "Non-falls ignored"), h("span", { class: "num" }, rep?.fall_specificity != null ? `${(rep.fall_specificity * 100).toFixed(0)}%` : "—"),
       ),
       rep?.scheme ? h("p", { class: "muted small" }, `${rep.n} takes, ${rep.scheme}.`) : null,
     ),
+    decisionPanel(),
     h("p", { class: "notice" }, "Sentinel is a student research project, not a medical device. It does not diagnose sleep apnea and it can miss a fall. Do not rely on it in place of a medical alert service."),
     h("div", { class: "row" },
       h("button", { type: "button", disabled: !app.relay, onclick: () => { app.relay?.send("test_alert", {}); note("test alert sent to family"); } }, "Send a test alert"),

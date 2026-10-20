@@ -16,6 +16,7 @@ real-world performance.
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +25,7 @@ from sentinel import load_config
 from sentinel.dataset import analyze_take
 from sentinel.features import FEATURE_NAMES
 from sentinel.model import CLASSES, load_model, predict_proba
+from sentinel.nn import available_hops, event_window, predict_torch, raw_channels, window_spec
 from sentinel.synth import TRAINING_MIX, make_take
 
 STILL = FEATURE_NAMES.index("post_stillness")
@@ -39,18 +41,25 @@ def wilson(k, n, z=1.96):
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
-def features_for(label, n, cfg, d, rng):
+def takes_for(label, n, cfg, d, rng):
+    """(features, network input) per take; (None, None) if no event was found."""
     out = []
     for _ in range(n):
         rx, meta = make_take(label, cfg, d, rng)
-        _, _, _, f = analyze_take(rx, d.fs, cfg)
-        out.append(f)
+        ms, _, span, f = analyze_take(rx, d.fs, cfg)
+        if f is None:
+            out.append((None, None))
+            continue
+        w = window_spec(cfg, ms.hop_rate)
+        x = event_window(raw_channels(ms), span.start, available_hops(span, cfg, ms.hop_rate, len(ms)), cfg, w)
+        out.append((f, x))
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="../web/public/model.json")
+    ap.add_argument("--nn", default="../web/public/nn.json")
     ap.add_argument("--test-per-case", type=int, default=60)
     ap.add_argument("--report", default="../reports/stress.md")
     ap.add_argument("--seed", type=int, default=7)
@@ -61,38 +70,59 @@ def main():
     min_still = cfg["alerts"]["min_post_stillness"]
 
     model = load_model(args.model)
-    thr = model["fall_threshold"]
+    net = json.loads(Path(args.nn).read_text()) if Path(args.nn).exists() else None
     n_train = sum(model["training"]["report"]["class_counts"].values())
+    fall = CLASSES.index("fall")
 
-    def alert_rate(feats):
-        hits = missed = 0
-        for f in feats:
-            if f is None:
-                missed += 1
-                continue
-            p = predict_proba(model, f)[0][CLASSES.index("fall")]
-            hits += int(p >= thr and f[STILL] >= min_still)
-        return hits, missed
+    def p_fall(kind, takes):
+        """P(fall) for each take that had an event, from one model."""
+        fs = np.array([f for f, _ in takes])
+        if kind == "lr":
+            return predict_proba(model, fs)[:, fall]
+        nn_p = predict_torch(net, np.stack([x for _, x in takes]), fs[:, -1])[:, fall]
+        return nn_p if kind == "nn" else (predict_proba(model, fs)[:, fall] + nn_p) / 2
+
+    kinds = [("lr", "Logistic regression", model["fall_threshold"])]
+    if net:
+        kinds += [("nn", "Neural network", net["fall_threshold"]),
+                  ("ens", "Ensemble", net["ensemble_threshold"])]
 
     rows = []
     for case, should_alert in (("fall", True), ("slow_fall", True), ("partial_fall", True), ("pet", False), ("other", False), ("sit", False)):
-        feats = features_for(case, args.test_per_case, cfg, d, rng)
-        hits, missed = alert_rate(feats)
-        lo, hi = wilson(hits, len(feats))
-        rows.append((case, should_alert, hits / len(feats), lo, hi, missed))
-        print(f"{case:13s} alerts {hits / len(feats):6.1%}  [{lo:.0%}-{hi:.0%}]  (no event detected in {missed})")
+        takes = takes_for(case, args.test_per_case, cfg, d, rng)
+        found = [t for t in takes if t[0] is not None]
+        missed = len(takes) - len(found)
+        result = {}
+        for kind, _, thr in kinds:
+            hits = 0
+            if found:
+                still = np.array([f[STILL] for f, _ in found])
+                hits = int(((p_fall(kind, found) >= thr) & (still >= min_still)).sum())
+            result[kind] = (hits, *wilson(hits, len(takes)))
+        rows.append((case, should_alert, len(takes), missed, result))
+        print(f"{case:13s} " + "  ".join(f"{k} {r[0] / len(takes):5.1%}" for k, r in result.items())
+              + f"  (no event in {missed})")
 
     lines = ["# Stress test (simulated)", "",
-             f"Shipped model (`{args.model}`), trained on {n_train} simulated takes "
-             f"with training mix {dict(TRAINING_MIX)}. Alert rule: P(fall) >= {thr:.2f} "
-             f"and post-event stillness >= {min_still}. {args.test_per_case} new takes per case.", "",
-             "| Case | Should alert? | Alerted | 95% interval | No event detected | Verdict |",
-             "|---|---|---|---|---|---|"]
-    for case, should, rate, lo, hi, missed in rows:
-        good = rate >= 0.9 if should else rate <= 0.1
-        lines.append(f"| {case} | {'yes' if should else 'no'} | {rate:.0%} | {lo:.0%}-{hi:.0%} | {missed} "
-                     f"| {'ok' if good else '**weak spot**'} |")
-    lines += ["", "The interval is where the true rate probably is, given only this many takes.",
+             f"Shipped models, trained on {n_train} simulated takes with training mix "
+             f"{dict(TRAINING_MIX)}, tested on {args.test_per_case} new takes per case "
+             f"(a different random seed). Alert rule for each model: P(fall) over its own "
+             f"threshold ({', '.join(f'{name} {thr:.2f}' for _, name, thr in kinds)}) "
+             f"and post-event stillness >= {min_still}.", "",
+             "| Case | Should alert? | " + " | ".join(name for _, name, _ in kinds)
+             + " | No event detected |",
+             "|---|---|" + "---|" * len(kinds) + "---|"]
+    for case, should, n, missed, result in rows:
+        cells = []
+        for kind, _, _ in kinds:
+            hits, lo, hi = result[kind]
+            rate = hits / n
+            good = rate >= 0.9 if should else rate <= 0.1
+            cells.append(f"{rate:.0%} ({lo:.0%}-{hi:.0%}){'' if good else ' **weak**'}")
+        lines.append(f"| {case} | {'yes' if should else 'no'} | " + " | ".join(cells) + f" | {missed} |")
+    lines += ["", "Brackets are the 95% interval: where the true rate probably is, given only",
+              "this many takes. Slow and partial falls are left out of training on purpose,",
+              "so these rows measure how each model copes with falls it has never seen.",
               "\"No event detected\" counts as no alert: for a fall that is a miss.", "",
               "Weak spots are what to look hardest at in real recordings: record more of",
               "them, and check them in `analyze.py`. Simulated results find weak spots;",
