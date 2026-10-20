@@ -18,24 +18,35 @@ the numbers from your own tests, which don't exist until you run them.
 - [ ] Open-source libraries **documented** (see README, "Third-party code")
 - [ ] Source code public and runnable, because judges can ask to see it
 
-## Video script (about 2:40)
+## Video script (about 2:55)
+
+Framed like the 2025 national highlight winner: **who it helps, what it
+does, then how it's built.** CAC allows 1 to 3 minutes; this runs about 2:55,
+so time it and trim the demo pauses if you go over.
 
 **Rule for the whole video:** every claim on screen has to be true. If a
 number came from the simulator, say "in simulation." If it came from your
-recordings, say "in our tests with N people." If a shot is a replay, say so.
+recordings, say "in our tests." If a shot is a replay, say so. Lines in
+**[brackets]** are yours: say them only as written once they're true, and
+have the evidence ready (the recordings, the families' testimonials).
 
 | Time | Picture | Words |
 |---|---|---|
-| 0:00 | Black screen. A phone on a dresser in a dark bedroom. | *"Falls are the leading cause of injury death for Americans over 65. The usual fix is a pendant with a button. The problem is that people don't wear them, and you can't press a button if you're unconscious."* |
-| 0:15 | `docs/video/cards.html?card=title&names=…&school=…` | *"We're [your names], from [your school]. This is Sentinel."* |
-| 0:20 | Close on the phone. | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
-| 0:30 | An older adult (with permission), or a teammate, in a chair. | **Audience:** *"It's for older adults who live alone, and the families who worry about them. Especially in rural parts of our district, where help can be far away."* |
-| 0:40 | Screen-record `docs/video/diagram.html` (press 1 for breathing). | *"The phone plays two signals above 18 kilohertz. One measures how far away things are, accurately enough to see a chest move a few millimeters. The other measures how fast things move, which catches falls."* |
-| 1:00 | **Real demo:** someone lies down, and the breathing trace appears. They hold their breath, and the line goes flat and red. | *"That's a real breathing signal from across the room, with nothing touching them. When they hold their breath…"* |
-| 1:20 | **Real demo:** a fall onto a crash mat. "Did you fall?" fills the screen with the countdown. | *"When it thinks someone fell, it asks first, so a person who's fine can cancel it…"* |
-| 1:35 | The countdown runs out, and the family phone across the room lights up red. Someone taps "I'm handling it." | *"…and if nobody answers, the family gets an alert."* |
-| 2:05 | `reports/classifier.md` on screen. | **Honest numbers:** *"In our tests with [N] people and [N] recorded falls, Sentinel caught [X]% of falls and correctly ignored [Y]% of everything else. Our falls were onto a mat by teenagers, and real falls are different. That's the next thing we'd test."* |
-| 2:25 | The phone back on the dresser, the room dark, then `cards.html?card=end`. | *"No camera. Nothing to wear. And nothing it hears ever leaves the room."* |
+| 0:00 | Black screen, then a phone on a dresser in a dark bedroom. | *"[Both of us] were born in Bangalore. Our grandparents still live there, halfway around the world. If one of them fell at night, we might not know until morning."* |
+| 0:12 | `docs/video/cards.html?card=title&names=…&school=…` | *"We're [names], from [school], and this is Sentinel."* |
+| 0:17 | Close on the phone. | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
+| 0:27 | An older adult (with permission) in a chair; then a family on a video call. | **Audience:** *"It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like ours."* |
+| 0:38 | Screen-record `docs/video/diagram.html` (press 1), then figure `01-sonar-range-profile.png`. | *"The phone works like sonar. It plays a chirp above 18 kilohertz and listens for the echoes, precisely enough to see a chest move a few millimeters with each breath."* |
+| 0:52 | **Real demo:** someone lies down and the breathing trace appears. They hold their breath and the line goes flat. | *"That's a real breathing signal from across the room. When they hold their breath, the line goes flat, and Sentinel notices."* |
+| 1:05 | **Real demo, one continuous take:** a fall onto a crash mat; "Did you fall?" counts down; a family phone lights up on its lock screen. Then the family page's Last night card, switched to Kannada. | *"When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family's phones get an alert, even with the app closed. And every morning the family gets a short note about the night, in English, Hindi, or Kannada."* |
+| 1:28 | Figures `03-doppler-fall.png`, then `04-neural-network.png`. | **Tools:** *"A second tone measures speed through the Doppler effect. We trained a convolutional neural network on that signal in PyTorch, and it runs right on the phone in TypeScript, with a logistic regression model as backup."* |
+| 1:45 | Figure `05-training-curves.png`, then the tools card (`cards.html?card=tools`), then the terminal running `make test`. | *"The signal processing is Python with NumPy and SciPy. Alerts go through a Node.js server with encrypted push notifications, and Claude, a large language model, writes the morning notes from a few of the night's numbers, never audio. A hundred and forty-nine automated tests check it all against known answers."* |
+| 2:05 | Figures `08-stress-test.png`, then `09-dog-false-alarms.png`. | **Honest numbers:** *"In simulation, the neural network caught every slow fall, where our first model caught sixty-five percent. When a dog running past set off false alarms, we fixed that too: from twenty-seven percent to zero. [In our own recorded tests, Sentinel caught X of Y falls.]"* |
+| 2:25 | Clips from the families who tried it (with permission). | *"We tested Sentinel with [5] families in Bangalore and [about 15] in Frisco. [One short testimonial.] Next, we're reaching out to nursing homes."* |
+
+**Before you film the 2:05 line:** if you haven't recorded real falls yet,
+cut the bracketed sentence and keep "In simulation." Never say a real-world
+accuracy you can't show.
 
 **Captions** for every line are in `docs/video/captions.srt`. YouTube accepts
 the file as-is.
@@ -57,10 +68,15 @@ breathing from across the room, notices when breathing pauses, and detects
 falls. When it thinks someone fell, it asks "Did you fall?" and gives them 20
 seconds to tap "I'm okay." If they don't, it alerts their family's phones, and
 if nobody in the family responds within five minutes, it alerts them again.
-There is nothing to wear and no camera, and no audio or images ever leave the
-room.
+Every morning, the family can read a short note about the night in English,
+Hindi, or Kannada. There is nothing to wear and no camera, and no audio or
+images ever leave the room.
 
 ### 3. What inspired you to create this app?
+[Both of us were born in Bangalore, and our grandparents still live there,
+halfway around the world. If one of them fell at night, we might not know
+until morning. That worry is where Sentinel started.]
+
 Falls are the leading cause of injury death for Americans over 65, and the
 standard solution is a pendant with a help button. When we looked into it, we
 found the problem with pendants is that people don't wear them. They take

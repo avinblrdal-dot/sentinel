@@ -46,11 +46,14 @@ if (card === "title") {
 } else if (card === "tools") {
   el.innerHTML = `<h1 style="font-size:clamp(36px,5vw,72px)">How we built it</h1><div class="line"></div>
     <div class="grid">
-      <div><strong>Python</strong>NumPy · SciPy<br>signal processing</div>
-      <div><strong>scikit-learn</strong>fall classifier<br>leave-one-person-out</div>
-      <div><strong>TypeScript</strong>Web Audio · AudioWorklet<br>runs on the phone</div>
-      <div><strong>Node.js</strong>alert relay<br>no dependencies</div>
-      <div><strong>Tests</strong>${esc(q.get("tests") ?? "122")} automated<br>Python ↔ TypeScript parity</div>
+      <div><strong>Python</strong>NumPy · SciPy<br>sonar signal processing</div>
+      <div><strong>PyTorch</strong>convolutional neural network<br>10,630 weights</div>
+      <div><strong>scikit-learn</strong>logistic regression<br>backup model</div>
+      <div><strong>TypeScript</strong>Web Audio · AudioWorklet<br>runs the network on the phone</div>
+      <div><strong>Node.js</strong>alert relay<br>encrypted Web Push</div>
+      <div><strong>Claude API</strong>morning summaries<br>English · हिन्दी · ಕನ್ನಡ</div>
+      <div><strong>Tests</strong>${esc(q.get("tests") ?? "149")} automated<br>Python ↔ TypeScript parity</div>
+      <div><strong>Stress test</strong>cases it never trained on<br>95% intervals</div>
     </div>`;
 } else {
   el.innerHTML = `<h1 style="font-size:clamp(40px,6vw,96px)">No camera. Nothing to wear.</h1><div class="line"></div>

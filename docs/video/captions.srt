@@ -1,60 +1,87 @@
 1
-00:00:00,000 --> 00:00:07,500
-Falls are the leading cause of injury death
-for Americans over 65.
+00:00:00,000 --> 00:00:06,000
+[Both of us] were born in Bangalore.
+Our grandparents still live there,
+halfway around the world.
 
 2
-00:00:07,500 --> 00:00:15,000
-The usual fix is a pendant with a button.
-People don't wear them, and you can't press
-a button if you're unconscious.
+00:00:06,000 --> 00:00:12,000
+If one of them fell at night,
+we might not know until morning.
 
 3
-00:00:15,000 --> 00:00:20,000
-We're [names], from [school]. This is Sentinel.
+00:00:12,000 --> 00:00:17,000
+We're [names], from [school],
+and this is Sentinel.
 
 4
-00:00:20,000 --> 00:00:30,000
+00:00:17,000 --> 00:00:27,000
 Sentinel turns a spare phone into a fall and
 breathing sensor that uses sound too high for
 people to hear: nothing to wear, no camera.
 
 5
-00:00:30,000 --> 00:00:40,000
+00:00:27,000 --> 00:00:38,000
 It's for older adults who live alone, and the
-families who worry about them, especially in the
-rural parts of our district, where help can be far away.
+families who worry about them, across town in
+North Texas or across the world, like ours.
 
 6
-00:00:40,000 --> 00:01:00,000
-The phone plays two signals above 18,000 hertz.
-One measures distance precisely enough to see a chest
-move a few millimeters. The other measures speed,
-which catches falls.
+00:00:38,000 --> 00:00:52,000
+The phone works like sonar. It plays a chirp
+above 18 kilohertz and listens for the echoes,
+precisely enough to see a chest move a few
+millimeters with each breath.
 
 7
-00:01:00,000 --> 00:01:20,000
-That's a real breathing signal from across the room,
-with nothing touching them. When they hold their breath,
-the line goes flat.
+00:00:52,000 --> 00:01:05,000
+That's a real breathing signal from across
+the room. When they hold their breath, the line
+goes flat, and Sentinel notices.
 
 8
-00:01:20,000 --> 00:01:35,000
-When it thinks someone fell, it asks first,
-so a person who's fine can cancel.
+00:01:05,000 --> 00:01:17,000
+When it thinks someone fell, it asks first.
+If nobody answers in twenty seconds, the family's
+phones get an alert, even with the app closed.
 
 9
-00:01:35,000 --> 00:01:45,000
-If nobody answers, the family's phones are alerted.
+00:01:17,000 --> 00:01:28,000
+And every morning the family gets a short note
+about the night, in English, Hindi, or Kannada.
 
 10
-00:02:05,000 --> 00:02:25,000
-In our tests with [N] people and [N] recorded falls,
-Sentinel caught [X]% of falls and ignored [Y]% of
-everything else. Our falls were onto a mat by
-teenagers. Real falls are different.
+00:01:28,000 --> 00:01:45,000
+A second tone measures speed through the Doppler
+effect. We trained a convolutional neural network
+on that signal in PyTorch. It runs on the phone in
+TypeScript, with logistic regression as backup.
 
 11
+00:01:45,000 --> 00:01:56,000
+Signal processing: Python, NumPy, SciPy. Alerts:
+a Node.js server with encrypted push notifications.
+Claude, a large language model, writes the morning
+notes from a few numbers, never audio.
+
+12
+00:01:56,000 --> 00:02:05,000
+149 automated tests check it all
+against known answers.
+
+13
+00:02:05,000 --> 00:02:16,000
+In simulation, the neural network caught every
+slow fall, where our first model caught 65%.
+
+14
+00:02:16,000 --> 00:02:25,000
+False alarms from a dog running past:
+from 27% to zero.
+[In our own recorded tests, Sentinel caught X of Y falls.]
+
+15
 00:02:25,000 --> 00:02:40,000
-No camera. Nothing to wear.
-And nothing it hears ever leaves the room.
+We tested Sentinel with [5] families in Bangalore
+and [about 15] in Frisco.
+Next, we're reaching out to nursing homes.
