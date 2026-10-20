@@ -215,6 +215,18 @@ a demo can never be mistaken for a real night. After a relay restart, the
 sensors that reported in the last 48 hours come back as offline with their
 history, so a phone that died overnight still has a "last night."
 
+## Relay status
+
+`/dashboard` shows whether the backend is doing its job: uptime, sensors
+online, family phones connected, the share of push notifications delivered,
+how long fall alerts take from the phone to the relay (median and 95th
+percentile), and heartbeats and events per hour over the last day. It reads
+`/api/health`, which needs no household code, so it reports **totals only**: a
+test (`server/test/health.test.mjs`) plants household codes, room names,
+sensor IDs, and a breathing rate, and fails if any of them appear. Alert
+timing uses the phone's clock, so a phone set to the wrong time skews it; it
+is clamped at zero, and replayed alerts don't count.
+
 ## Visual design
 
 The interface follows the *style* of a typical student app, modeled on the

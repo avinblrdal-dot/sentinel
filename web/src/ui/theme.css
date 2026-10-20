@@ -288,3 +288,16 @@ nav.tabs button[aria-current="page"] { color: var(--brand); background: var(--br
 .night-note { font-size: 1.15rem; line-height: 1.5; margin: 6px 0 10px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 0.95rem; color: var(--muted); }
 label.check input { width: auto; flex: none; margin-top: 4px; }
+
+/* Relay status page */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 12px 0; }
+.tile { display: flex; flex-direction: column; gap: 4px; background: var(--card); border: 2px solid var(--brand); border-radius: 18px; padding: 14px 16px; }
+.tile-label { font-size: 0.9rem; color: var(--muted); }
+.tile-value { font: 600 1.6rem var(--display); color: var(--ink); }
+.tile-note { font-size: 0.85rem; color: var(--muted); }
+svg.hourly { width: 100%; height: auto; display: block; }
+svg.hourly .bar { fill: var(--brand); }
+svg.hourly .hit { fill: transparent; }
+svg.hourly g:hover .bar { fill: var(--brand-dark); }
+svg.hourly .axis { stroke: var(--brand-soft); stroke-width: 1; }
+svg.hourly .tick { font: 12px var(--sans); fill: var(--muted); }

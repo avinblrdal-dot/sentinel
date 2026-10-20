@@ -30,6 +30,7 @@ make demo       # build, simulate a night, start the relay
 Then open:
 - **Sensor**, replaying a simulated night: http://localhost:8080/?replay=/samples/scenario.wav
 - **Family view**: http://localhost:8080/family (household code: whatever you set on the sensor)
+- **Relay status**: http://localhost:8080/dashboard (uptime, sensors online, alert delivery, push; totals only)
 
 ## On real phones
 
@@ -92,7 +93,7 @@ the bugs the tests caught.
 |---|---|---|
 | `python/tests` | 51 | DSP against simulator ground truth: range, phase-to-mm, breathing rate, pauses, Doppler speed, events, features (including scene change), model export, paced-breathing accuracy, audible-sound detection |
 | `web/test` | 46 | FFT vs. naive DFT; parity with Python at every stage; the streaming pipeline end to end on simulated audio; the relay offline queue; WAV/ZIP formats; room calibration; the automatic phone check |
-| `server/test` | 39 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation; Web Push encryption against the RFC 8291 example, VAPID signatures, the push-service allowlist, delivery and unsubscribe; night statistics, the CSV export, and morning summaries with the model stubbed out |
+| `server/test` | 43 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation; Web Push encryption against the RFC 8291 example, VAPID signatures, the push-service allowlist, delivery and unsubscribe; night statistics, the CSV export, and morning summaries with the model stubbed out; the status dashboard, including that it never reveals a household |
 
 ## Common tasks
 

@@ -12,6 +12,7 @@ export default defineConfig({
       input: {
         sensor: resolve(import.meta.dirname, "index.html"),
         family: resolve(import.meta.dirname, "family.html"),
+        dashboard: resolve(import.meta.dirname, "dashboard.html"),
       },
     },
   },

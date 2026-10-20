@@ -68,6 +68,11 @@ export function createApp({
   };
   const pushing = new Set();
 
+  // Totals for the status dashboard (/dashboard). Counts only: nothing here
+  // can identify a household, a room, or a reading.
+  const startedAt = now();
+  const metrics = { requests: 0, push: { delivered: 0, failed: 0, unsubscribed: 0 }, alertDelaysMs: [] };
+
   /** Send `event` to every subscribed family phone; or only to `only`. */
   function notify(code, event, only = null) {
     const msg = pushMessage(event);
@@ -78,11 +83,18 @@ export function createApp({
         .then((status) => {
           // 404/410: the phone unsubscribed or the app was removed.
           if (status === 404 || status === 410) {
+            metrics.push.unsubscribed++;
             subs.delete(sub.endpoint);
             savePush();
-          } else if (status >= 400) console.warn(`push to ${new URL(sub.endpoint).host}: HTTP ${status}`);
+          } else if (status >= 400) {
+            metrics.push.failed++;
+            console.warn(`push to ${new URL(sub.endpoint).host}: HTTP ${status}`);
+          } else metrics.push.delivered++;
         })
-        .catch((e) => console.warn("push failed:", e.message))
+        .catch((e) => {
+          metrics.push.failed++;
+          console.warn("push failed:", e.message);
+        })
         .finally(() => pushing.delete(p));
       pushing.add(p);
     }
@@ -106,6 +118,12 @@ export function createApp({
       for (const old of h.events.splice(MAX_EVENTS_PER_HOUSEHOLD)) h.ids.delete(old.id);
     }
     if (persist && logFile) appendFileSync(logFile, JSON.stringify({ household: code, event }) + "\n");
+    // How long a fall alert took from the phone to the relay (by the phone's
+    // clock, so a phone with the wrong time skews it; clamped at zero).
+    if (persist && event.type === "fall_alert" && event.receivedAt && !event.replay) {
+      metrics.alertDelaysMs.push(Math.max(0, event.receivedAt - event.at));
+      if (metrics.alertDelaysMs.length > 200) metrics.alertDelaysMs.shift();
+    }
     broadcast(code, "event", event);
     notify(code, event);
     return true;
@@ -244,7 +262,55 @@ export function createApp({
     res.end(JSON.stringify(body));
   }
 
+  /** Relay status, totals only. Served without a household code. */
+  function health() {
+    const t = now();
+    const hourly = (items) => {
+      const out = new Array(24).fill(0);
+      for (const at of items) {
+        const age = Math.floor((t - at) / 3600_000);
+        if (age >= 0 && age < 24) out[23 - age]++;
+      }
+      return out;
+    };
+    let sensors = 0, online = 0, live = 0, subscribed = 0, active = 0;
+    const events = [], beats = [];
+    for (const [code, h] of households) {
+      if (h.sensors.size) active++;
+      sensors += h.sensors.size;
+      for (const x of h.sensors.values()) if (x.online) online++;
+      live += h.clients.size;
+      subscribed += subscriptions.get(code)?.size ?? 0;
+      for (const e of h.events) if (t - e.at < 24 * 3600_000) events.push(e);
+      for (const list of h.vitals.values()) for (const v of list) if (t - v.at < 24 * 3600_000) beats.push(v.at);
+    }
+    const real = events.filter((e) => !e.replay);
+    const delays = [...metrics.alertDelaysMs].sort((a, b) => a - b);
+    const q = (p) => (delays.length ? delays[Math.min(delays.length - 1, Math.round(p * (delays.length - 1)))] : null);
+    const pushed = metrics.push.delivered + metrics.push.failed;
+    return {
+      ok: true,
+      uptimeS: Math.round((t - startedAt) / 1000),
+      households: active, sensors, sensorsOnline: online,
+      liveFamilyConnections: live,
+      pushSubscriptions: subscribed,
+      push: { ...metrics.push, deliveredShare: pushed ? metrics.push.delivered / pushed : null },
+      alerts: {
+        fallAlerts24h: real.filter((e) => e.type === "fall_alert").length,
+        unanswered24h: real.filter((e) => e.type === "unanswered").length,
+        breathingPauses24h: real.filter((e) => e.type === "breathing_pause").length,
+        medianDelayMs: q(0.5), p95DelayMs: q(0.95), measured: delays.length,
+      },
+      heartbeatsPerHour: hourly(beats),
+      eventsPerHour: hourly(real.map((e) => e.at)),
+      requests: metrics.requests,
+      memoryMb: Math.round(process.memoryUsage().rss / 1e5) / 10,
+      aiSummaries: process.env.SENTINEL_AI_SUMMARIES === "1",
+    };
+  }
+
   async function api(req, res, url) {
+    if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, health());
     const code = clean(req.headers["x-household"] || url.searchParams.get("household"));
     if (!code) return send(res, 400, { error: "missing household code" });
     const h = house(code);
@@ -391,7 +457,8 @@ export function createApp({
   function serveStatic(req, res, url) {
     if (!staticDir) return send(res, 404, { error: "no static files configured" });
     const root = resolve(staticDir);
-    const rel = url.pathname === "/" ? "/index.html" : url.pathname === "/family" ? "/family.html" : url.pathname;
+    const rel = url.pathname === "/" ? "/index.html" : url.pathname === "/family" ? "/family.html"
+      : url.pathname === "/dashboard" ? "/dashboard.html" : url.pathname;
     const file = normalize(join(root, decodeURIComponent(rel)));
     if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) return send(res, 404, { error: "not found" });
     res.writeHead(200, {
@@ -405,6 +472,7 @@ export function createApp({
 
   async function handler(req, res) {
     const url = new URL(req.url, "http://relay");
+    metrics.requests++;
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("access-control-allow-headers", "content-type, x-household");
     res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
@@ -423,5 +491,5 @@ export function createApp({
 
   /** Resolves once every push in flight has been sent (for tests). */
   const flushPush = () => Promise.all([...pushing]);
-  return { handler, tick, snapshot, households, flushPush, vapidPublicKey: vapid.publicKey };
+  return { handler, tick, snapshot, households, health, flushPush, vapidPublicKey: vapid.publicKey };
 }
