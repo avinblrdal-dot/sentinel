@@ -147,7 +147,7 @@ our circle-fitting step accepted random noise as a breathing pattern. We
 added two checks (the points have to form a ring, and a circle has to fit them
 better than a straight line) plus a separate "is anyone there" measurement.
 Now an empty room reads about 2 dB and a person about 50 dB in our
-simulations. We have 122 automated tests, including tests that check our
+simulations. We have 149 automated tests, including tests that check our
 phone app's math matches our Python version to nine decimal places.
 
 ### 5. What did you learn while participating in the CAC? What was your biggest takeaway?
@@ -168,7 +168,8 @@ stress-tested the model on cases it never trained on. That's how we found a
 dog running past set off a fall alert 27% of the time. We fixed it by
 checking whether the room actually changed: after a fall the person is
 somewhere new, but after a dog runs through, the room looks the same as
-before. That brought it down to 3%.
+before. That brought it down to 3%, and the neural network we trained after
+that brought it to zero in simulation.
 
 ### 6. What would you change about your app if you were to create a 2.0 version?
 We would build a native app, so the phone can keep sensing with its screen
