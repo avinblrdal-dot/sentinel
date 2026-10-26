@@ -52,9 +52,9 @@ have the evidence ready (the recordings, the families' testimonials).
 | Time | Shot | Words |
 |---|---|---|
 | 0:00 | **On camera.** | *"I was born in Bangalore. My grandparents still live there, halfway around the world."* |
-| 0:06 | Your phone on a dresser in a dark bedroom, lights off. Voice-over. | *"If one of them fell at night, I might not know until morning."* |
+| 0:06 | `dresser.mov`: a phone on a dresser in a dark bedroom. Voice-over. | *"If one of them fell at night, I might not know until morning."* |
 | 0:12 | **On camera**, then `title.png` for two seconds. | *"I'm [Your Name], from [school], and this is Sentinel."* |
-| 0:17 | **On camera**, holding up a spare phone. | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
+| 0:17 | **On camera** (hold up a spare phone if you have one). | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
 | 0:27 | **On camera**, then a photo of your grandparents (ask them first). | **Audience:** *"It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."* |
 | 0:38 | Screen recording of `docs/video/diagram.html` (press 1), then figure `01-sonar-range-profile.png`. Voice-over. | *"The phone works like sonar. It plays a chirp above 18 kilohertz and listens for the echoes, precisely enough to see a chest move a few millimeters with each breath."* |
 | 0:51 | **Demo 1:** the phone's screen recording, placed in the dashed phone outline on `demo-breathing.png`. Voice-over. | *"That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and Sentinel notices."* |
@@ -88,15 +88,20 @@ line at 1:15, delete the languages from caption 9.
 You need your phone (the sensor), your Mac (the family's device and your
 recorder), a stack of books, and a mattress or couch cushions on the floor.
 
-1. **Talking to the camera** (all 8 on-camera rows, about 15 minutes). Prop
-   the phone on books at eye level, landscape, an arm and a half away,
-   framed chest-up. Face a window, in a quiet room with fans off. Put the
-   script in big text on the Mac right behind the phone so your eyes stay
-   near the lens. Say each line two or three times, pausing a second before
-   and after, in your own words but with every claim and number unchanged.
-   Sentinel stays off for these.
-2. **Voice-overs** (about 5 minutes). Record them with Voice Memos on your
-   phone inside a closet; the clothes soak up the echo. One recording per row.
+1. **Say every line to the camera** (all 18 rows, about 20 minutes), even the
+   voice-over ones: in the edit, the demo or code card covers your face while
+   your voice keeps going, so there's nothing to record separately and the
+   sound always matches. Prop the phone on books at eye level, landscape, an
+   arm and a half away, framed chest-up. Face a window, in a quiet room with
+   fans off. Put the script in big text on the Mac right behind the phone so
+   your eyes stay near the lens. Do two or three takes of each row, pausing a
+   second before and after, in your own words but with every claim and number
+   unchanged. Keep the best take of each row and name it by the row's time:
+   `0000.mov`, `0006.mov`, … `0249.mov`. Sentinel stays off for these.
+2. **The dresser shot** (1 minute). Any phone on a dresser in a dark bedroom,
+   lights off, filmed for 10 seconds with no talking. Use the Mac's camera
+   (Photo Booth, Video) if your phone is the one on the dresser. Save it as
+   `dresser.mov`; it's used at 0:06 and again at 2:40.
 3. **Start Sentinel for the demos.** In Terminal: `make tunnel`. It prints an
    `https://….trycloudflare.com` address.
    - Phone: open that address, set the room and a household code, tap
@@ -126,16 +131,18 @@ recorder), a stack of books, and a mattress or couch cushions on the floor.
 7. **The rest is screen recordings:** `diagram.html` (press 1), `make test` in
    Terminal, and one source file open in Cursor.
 
-**The ending answers the opening.** Film 0:06 and 2:40 from the same spot,
-same angle, lights off, so the last shot visibly pays off the first. "Under a
+**The ending answers the opening.** The same `dresser.mov` shot opens and
+closes the video, so the last shot visibly pays off the first. "Under a
 minute" is the 20-second countdown plus push delivery; check that your Demo 2
 take really is under a minute before you say it.
 
-**Editing.** DaVinci Resolve or CapCut. Lay the on-camera takes and
-voice-overs down first, in script order, then put the demos, figures, and code
-cards over the voice-over parts. Put the files in one folder named like
-`footage/0000-on-camera.mov`, `footage/0006-vo.m4a`, `footage/demo1-phone.mp4`
-(the script time, then what it is) and the timeline can be assembled for you.
+**Editing.** DaVinci Resolve. Put everything in a `footage/` folder in this
+project: the row clips (`0000.mov` … `0249.mov`), `dresser.mov`, a photo
+`grandparents.jpg`, and the recordings `diagram.mov`, `demo1-phone.mp4`,
+`demo2-mac.mov`, `demo2-phone.mp4`, `demo3-mac.mov`, `make-test.mov`, and
+`cursor.mov`. The row clips go down in order on the bottom track, and the demos,
+figures, and code cards go above them over the voice-over parts. That
+assembly can be done for you in Resolve; then you trim and export.
 
 ## The six questions
 

@@ -11,3 +11,5 @@ data/
 !web/public/*.png
 !docs/video/figures/*.png
 .DS_Store
+footage/
+docs/video/stills/
