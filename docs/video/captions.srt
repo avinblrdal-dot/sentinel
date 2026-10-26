@@ -11,7 +11,8 @@ we might not know until morning.
 
 3
 00:00:12,000 --> 00:00:17,000
-We're [names], from [school],
+I'm [Name One].
+And I'm [Name Two]. We're from [school],
 and this is Sentinel.
 
 4
@@ -58,30 +59,45 @@ on that signal in PyTorch. It runs on the phone in
 TypeScript, with logistic regression as backup.
 
 11
-00:01:45,000 --> 00:01:56,000
+00:01:45,000 --> 00:01:59,000
 Signal processing: Python, NumPy, SciPy. Alerts:
 a Node.js server with encrypted push notifications.
 Claude, a large language model, writes the morning
 notes from a few numbers, never audio.
 
 12
-00:01:56,000 --> 00:02:05,000
+00:01:59,000 --> 00:02:04,000
 149 automated tests check it all
 against known answers.
 
 13
-00:02:05,000 --> 00:02:16,000
+00:02:10,000 --> 00:02:18,000
 In simulation, the neural network caught every
 slow fall, where our first model caught 65%.
 
 14
-00:02:16,000 --> 00:02:25,000
+00:02:18,000 --> 00:02:25,000
 False alarms from a dog running past:
 from 27% to zero.
 [In our own recorded tests, Sentinel caught X of Y falls.]
 
 15
-00:02:25,000 --> 00:02:40,000
+00:02:25,000 --> 00:02:38,000
 We tested Sentinel with [5] families in Bangalore
 and [about 15] in Frisco.
 Next, we're reaching out to nursing homes.
+
+16
+00:02:38,000 --> 00:02:43,000
+If one of our grandparents fell tonight,
+we wouldn't have to wait until morning.
+
+17
+00:02:43,000 --> 00:02:47,000
+With Sentinel, we'd know in under a minute.
+
+18
+00:02:48,500 --> 00:02:55,000
+No camera in the room. Nothing to wear.
+Just a spare phone, keeping watch
+over the people we love.
