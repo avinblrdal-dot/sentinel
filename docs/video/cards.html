@@ -9,6 +9,8 @@
   /* Full-screen cards for the video. Fill in your details in the URL, no editing:
        cards.html?card=title&names=Name%20One,Name%20Two&school=Your%20High%20School
        cards.html?card=tools
+       cards.html?card=demo&title=It%20sees%20you%20breathe.&sub=Lying%20in%20bed,%20across%20the%20room
+         (the phone-shaped space on the left is where the phone's screen recording goes)
        cards.html?card=end&names=Name%20One,Name%20Two&school=Your%20High%20School&repo=github.com/you/sentinel
      Screen-record each for 3-4 seconds at 1920x1080. */
   :root { --accent:#f2b705; --bg:#f3efdc; --ink:#22312f; --brand:#14948a; --muted:#5d6f6c; --signal:#14948a; --serif:"Fredoka",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace; }
@@ -45,6 +47,13 @@ if (card === "title") {
   el.innerHTML = `${doodles}<img class="logo" src="logo.svg" alt=""><h1>Sentinel</h1><div class="line"></div>
     <p>Keep the people you love safe with Sentinel!</p>
     ${who}`;
+} else if (card === "demo") {
+  el.innerHTML = `${doodles}<div style="position:absolute;left:16.6%;top:10%;height:80%;aspect-ratio:9/19.5;border:3px dashed rgba(20,148,138,.35);border-radius:2.2vw;box-sizing:border-box"></div>
+    <div style="margin-left:46%">
+      <div style="font:600 clamp(14px,1.35vw,26px)/1 var(--serif);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">${esc(q.get("kicker") ?? "Sentinel demo")}</div>
+      <h1 style="font-size:clamp(36px,4.6vw,88px);margin-top:3%">${esc(q.get("title") ?? "")}</h1><div class="line"></div>
+      <p>${esc(q.get("sub") ?? "")}</p>
+    </div>`;
 } else if (card === "tools") {
   el.innerHTML = `<h1 style="font-size:clamp(36px,5vw,72px)">How we built it</h1><div class="line"></div>
     <div class="grid">

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel code</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+  /* Real excerpts of Sentinel's source for the video, drawn as an editor window.
+       code.html            list of every card
+       code.html?s=cnn      one card (chirp, cnn, phone, claude, bug)
+     The code comes from code-snippets.js, which python/scripts/make_code_cards.py
+     copies out of the actual files; the line numbers are the real ones. */
+  :root { --accent:#f2b705; --bg:#f3efdc; --ink:#22312f; --brand:#14948a; --muted:#5d6f6c; --serif:"Fredoka",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace;
+          --ed:#15201f; --ed-bar:#1d2b2a; --ed-text:#dfe9e6; --ed-dim:#6f8784; --kw:#5fd3c4; --str:#f2c46d; --num:#f59e7a; --fn:#9fd0ff; --com:#7f9a96; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); }
+  body { display:grid; place-items:center; font-family:system-ui,sans-serif; }
+  .card { width:min(100vw,177.78vh); aspect-ratio:16/9; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; padding:3.5% 7% 3%; }
+  .doodle { position:absolute; color:var(--accent); font:700 2.4cqw var(--serif); }
+  .dot { position:absolute; width:0.8cqw; aspect-ratio:1; border-radius:50%; background:var(--accent); }
+  .card { container-type:inline-size; }
+  .kicker { align-self:flex-start; margin-left:4%; font:600 1.35cqw/1 var(--serif); letter-spacing:.08em; text-transform:uppercase; color:var(--brand); margin-bottom:1.6cqw; }
+  .win { width:92%; max-height:78%; background:var(--ed); border-radius:1.1cqw; box-shadow:0 1.6cqw 4cqw rgba(20,40,38,.28); overflow:hidden; display:flex; flex-direction:column; }
+  .bar { display:flex; align-items:center; gap:.6cqw; padding:.9cqw 1.2cqw; background:var(--ed-bar); }
+  .bar i { width:.85cqw; aspect-ratio:1; border-radius:50%; display:block; }
+  .bar span { margin-left:1cqw; font:1.05cqw var(--mono); color:var(--ed-dim); }
+  pre { margin:0; padding:1.2cqw 0 1.4cqw; font-family:var(--mono); color:var(--ed-text); overflow:hidden; }
+  .ln { display:flex; padding:0 1.6cqw 0 0; border-left:.3cqw solid transparent; transition:opacity .5s; }
+  .ln b { font-weight:400; width:3.6em; flex:none; text-align:right; padding-right:1.4em; color:var(--ed-dim); user-select:none; }
+  .ln code { white-space:pre; }
+  .focus .ln { opacity:.42; }
+  .focus .ln.hl { opacity:1; background:rgba(242,183,5,.10); border-left-color:var(--accent); }
+  .kw { color:var(--kw); } .str { color:var(--str); } .num { color:var(--num); } .fn { color:var(--fn); } .com { color:var(--com); font-style:italic; }
+  .chip { margin-top:1.8cqw; background:var(--brand); color:#f3efdc; font:500 1.55cqw/1.2 var(--serif); padding:.7cqw 1.6cqw; border-radius:99px; }
+  .chip::before { content:"› "; color:var(--accent); }
+  .index { font:16px/1.8 system-ui,sans-serif; } .index a { color:var(--brand); }
+</style>
+</head>
+<body>
+<div class="card" id="card"></div>
+<script src="code-snippets.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const id = q.get("s");
+const el = document.getElementById("card");
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const KW = {
+  python: "def class return import from as if elif else for in while with self None True False lambda and or not is pass raise try except",
+  ts: "export function const let var return for of in if else async await try catch new typeof interface type null undefined true false this import from throw",
+};
+// A small highlighter: comments, strings, numbers, keywords, and names called as functions.
+function paint(line, lang) {
+  const kw = new Set(KW[lang].split(" "));
+  const com = lang === "python" ? "#.*" : "\\/\\/.*|\\/\\*.*?\\*\\/";
+  const re = new RegExp(`(${com})|("(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|\`[^\`]*\`)|\\b(\\d+(?:\\.\\d+)?)\\b|([A-Za-z_]\\w*)(?=\\s*\\()|([A-Za-z_]\\w*)`, "g");
+  let out = "", last = 0;
+  for (const m of line.matchAll(re)) {
+    out += esc(line.slice(last, m.index));
+    const [t, c, s, n, f, w] = m;
+    out += c ? `<span class="com">${esc(t)}</span>` : s ? `<span class="str">${esc(t)}</span>` : n ? `<span class="num">${t}</span>`
+      : f ? `<span class="${kw.has(f) ? "kw" : "fn"}">${esc(t)}</span>` : kw.has(w) ? `<span class="kw">${t}</span>` : esc(t);
+    last = m.index + t.length;
+  }
+  return out + esc(line.slice(last));
+}
+const S = window.SNIPPETS ?? {};
+if (!id || !S[id]) {
+  el.innerHTML = `<div class="index"><h2 style="font-family:var(--serif);color:var(--brand)">Code cards</h2>${Object.keys(S).map((k) => `<a href="?s=${k}">${k}</a> · ${esc(S[k].file)}`).join("<br>")}</div>`;
+} else {
+  const c = S[id];
+  const rows = c.lines.map((l, i) => {
+    const n = c.first + i;
+    return `<div class="ln${c.hl.includes(n) ? " hl" : ""}"><b>${n}</b><code>${paint(l, c.lang)}</code></div>`;
+  }).join("");
+  el.innerHTML = `<span class="doodle" style="left:3%;top:6%">+</span><span class="dot" style="left:95%;top:9%"></span>
+    <span class="doodle" style="left:95%;top:86%">+</span><span class="dot" style="left:2.5%;top:90%"></span>
+    <div class="kicker">${esc(c.kicker)}</div>
+    <div class="win"><div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>${esc(c.file)}</span></div><pre id="pre">${rows}</pre></div>
+    <div class="chip">${esc(c.caption)}</div>`;
+  // Size the code to the card: as big as fits, capped so short excerpts don't shout.
+  const fit = () => {
+    const w = el.clientWidth, pre = document.getElementById("pre");
+    const longest = Math.max(...c.lines.map((l) => l.length)) + 6;
+    const byWidth = (w * 0.92 - w * 0.016) / (longest * 0.61);
+    const byHeight = (el.clientHeight * 0.62) / (c.lines.length * 1.55);
+    let fs = Math.min(byWidth, byHeight, w * 0.0155);
+    pre.style.lineHeight = "1.55";
+    pre.style.fontSize = `${fs}px`;
+    // Fonts differ in width; measure, and shrink (not below ~15px at 1080p) until the longest line fits.
+    if (pre.scrollWidth > pre.clientWidth) fs = Math.max(fs * pre.clientWidth / pre.scrollWidth * 0.99, w * 0.0078);
+    pre.style.fontSize = `${fs}px`;
+  };
+  fit();
+  addEventListener("resize", fit);
+  // Dim everything but the highlighted lines a beat after the card appears.
+  if (c.hl.length && q.get("focus") !== "0") setTimeout(() => el.classList.add("focus"), q.has("still") ? 0 : 900);
+}
+</script>
+</body>
+</html>

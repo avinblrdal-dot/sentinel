@@ -1,7 +1,7 @@
 # Sentinel: common tasks. Run `make help`.
 PY := "$(CURDIR)/.venv/bin/python"
 
-.PHONY: help setup test test-python test-web test-server fixtures synth train-synth train-nn figures scenario build demo relay cert tunnel clean-data
+.PHONY: help setup test test-python test-web test-server fixtures synth train-synth train-nn figures stills scenario build demo relay cert tunnel clean-data
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ train-nn: ## train and compare the neural network (needs `make synth` or real da
 
 figures: ## draw the video and report figures (after train-nn)
 	cd python && $(PY) scripts/stress_test.py && $(PY) scripts/make_figures.py
+
+stills: ## video cards + real-code cards as 1920x1080 PNGs (NAME=, SCHOOL=, REPO=)
+	cd python && $(PY) scripts/make_code_cards.py && $(PY) scripts/render_stills.py --name "$(NAME)" --school "$(SCHOOL)" --repo "$(REPO)"
 
 scenario: build ## simulate a night for the replay demo
 	cd python && $(PY) scripts/make_scenario.py --out ../web/dist/samples/scenario.wav
