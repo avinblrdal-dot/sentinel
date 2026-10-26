@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
   /* Screen-record this at 1920x1080 for the "how it works" part of the video.
-     Keys: 1 = breathing scene, 2 = fall scene, space = restart the scene. */
+     Keys: 1 = breathing scene, 2 = fall scene, space = restart the scene.
+     ?t=10 fast-forwards 10 seconds on load (for still frames). */
   :root {
     --bg: #f3efdc; --ink: #14948a; --muted: #5d6f6c; --faint: #a8cbc5;
     --signal: #14948a; --echo: #e6ad00; --alert: #e0453a;
@@ -196,8 +197,9 @@ function frame(now) {
   trace.push(value);
   if (trace.length > 360) trace.shift();
   $("line").setAttribute("points", trace.map((v, i) => `${120 + i * 3.4},${760 - v * 45}`).join(" "));
-  requestAnimationFrame(frame);
+  if (!fastForward) requestAnimationFrame(frame);
 }
+let fastForward = false;
 
 addEventListener("keydown", (e) => {
   if (e.key === "1") restart("breathing");
@@ -206,6 +208,13 @@ addEventListener("keydown", (e) => {
 });
 const q = new URLSearchParams(location.search).get("scene");
 restart(q === "fall" ? "fall" : "breathing");
+const skip = Number(new URLSearchParams(location.search).get("t")) || 0;
+if (skip > 0) {
+  fastForward = true;
+  for (let k = 0; k <= skip * 60; k++) frame(t0 + (k * 1000) / 60);
+  fastForward = false;
+  t0 -= skip * 1000;
+}
 requestAnimationFrame(frame);
 </script>
 </body>

@@ -22,7 +22,7 @@ numbers from your own tests, which don't exist until you run them.
 
 Framed like the 2025 winners: **who it helps, what it does, then how it's
 built, with the real code on screen.** CAC allows 1 to 3 minutes; with the end
-card this runs about 2:58, so time it and trim the demo pauses if you go over.
+card this runs about 2:48, so time it and trim the demo pauses if you go over.
 
 **It's just you.** Rows marked **on camera** are you talking to the lens.
 Everything else is your voice over a demo, a figure, or a code card, so you're
@@ -40,8 +40,7 @@ make stills NAME="Your Name" SCHOOL="Your High School" REPO=github.com/you/senti
 straight out of the source file (the line numbers are the real ones), so if
 the code changes, run it again. Each card comes in two versions: `code-cnn-0.png`
 shows every line, `code-cnn.png` dims all but the lines you're talking about.
-Dissolve from the first to the second. Open one real file in Cursor for two
-seconds somewhere in that stretch too, so judges see it's a real project.
+Dissolve from the first to the second. 
 
 **Rule for the whole video:** every claim on screen has to be true. If a
 number came from the simulator, say "in simulation." If it came from your
@@ -56,10 +55,9 @@ have the evidence ready (the recordings, the families' testimonials).
 | 0:12 | **On camera**, then `title.png` for two seconds. | *"I'm [Your Name], from [school], and this is Sentinel."* |
 | 0:17 | **On camera** (hold up a spare phone if you have one). | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
 | 0:27 | **On camera**, then a photo of your grandparents (ask them first). | **Audience:** *"It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."* |
-| 0:38 | Screen recording of `docs/video/diagram.html` (press 1), then figure `01-sonar-range-profile.png`. Voice-over. | *"The phone works like sonar. It plays a chirp above 18 kilohertz and listens for the echoes, precisely enough to see a chest move a few millimeters with each breath."* |
+| 0:38 | `diagram.png`, then figure `01-sonar-range-profile.png`. Voice-over. | *"The phone works like sonar. It plays a chirp above 18 kilohertz and listens for the echoes, precisely enough to see a chest move a few millimeters with each breath."* |
 | 0:51 | **Demo 1:** the phone's screen recording, placed in the dashed phone outline on `demo-breathing.png`. Voice-over. | *"That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and Sentinel notices."* |
 | 1:03 | **Demo 2:** the Mac recording (you drop onto the mattress, then the alert appears), with the phone's "Did you fall?" countdown on `demo-fall.png` in between. Speed the wait up 4× and put "4×" on screen. Voice-over. | *"When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."* |
-| 1:15 | **Demo 3:** the Mac recording of the family page: the Last night card. Voice-over. | With AI notes working: *"And every morning, the family gets a short note about the night, in English, Hindi, or Kannada."* Without: *"And every morning, the family gets a short note about the night."* |
 | 1:25 | **On camera** for the first sentence, then `code-chirp-0.png` dissolving to `code-chirp.png`. | **Tools:** *"Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."* |
 | 1:36 | `code-cnn-0.png` dissolving to `code-cnn.png`. Voice-over. | *"That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."* |
 | 1:46 | `code-phone-0.png` dissolving to `code-phone.png`. Voice-over. | *"The same network is rewritten in TypeScript, so it runs right on the phone."* |
@@ -73,15 +71,8 @@ have the evidence ready (the recordings, the families' testimonials).
 cut the bracketed sentence and keep "In simulation." Never say a real-world
 accuracy you can't show.
 
-**Before you film the 1:52 line:** it says Claude writes the morning note.
-That's what the code does, but you've only seen it run with AI off. If you can,
-start the relay with AI notes on (see the README) and check that a real note
-appears. If you can't, keep the line (it describes the code on screen) and use
-the "Without" version at 1:15.
-
 **Captions** for every line are in `docs/video/captions.srt`. YouTube accepts
-the file as-is. Fill in your name and school, and if you use the "Without"
-line at 1:15, delete the languages from caption 9.
+the file as-is. Fill in your name and school.
 
 ## Filming it alone
 
@@ -124,13 +115,6 @@ recorder), a stack of books, and a mattress or couch cushions on the floor.
    recordings. If it won't trigger after a few tries, run `make scenario` in a
    second Terminal tab, open the address plus `/?replay=/samples/scenario.wav`,
    and leave its "This recording is simulated" notice on screen.
-6. **Demo 3, the morning note.** Leave Sentinel watching while you sleep (a few
-   hours is enough) with the relay still running. In the morning, record the
-   Mac screen: open the family page and the Last night card (and switch it to
-   ಕನ್ನಡ if AI notes are on). If you can't, use the replay and say so on screen.
-7. **The rest is screen recordings:** `diagram.html` (press 1), `make test` in
-   Terminal, and one source file open in Cursor.
-
 **The ending answers the opening.** The same `dresser.mov` shot opens and
 closes the video, so the last shot visibly pays off the first. "Under a
 minute" is the 20-second countdown plus push delivery; check that your Demo 2
@@ -138,9 +122,8 @@ take really is under a minute before you say it.
 
 **Editing.** DaVinci Resolve. Put everything in a `footage/` folder in this
 project: the row clips (`0000.mov` … `0249.mov`), `dresser.mov`, a photo
-`grandparents.jpg`, and the recordings `diagram.mov`, `demo1-phone.mp4`,
-`demo2-mac.mov`, `demo2-phone.mp4`, `demo3-mac.mov`, `make-test.mov`, and
-`cursor.mov`. The row clips go down in order on the bottom track, and the demos,
+`grandparents.jpg`, and the recordings `demo1-phone.mp4`,
+`demo2-mac.mov`, and `demo2-phone.mp4`. The row clips go down in order on the bottom track, and the demos,
 figures, and code cards go above them over the voice-over parts. That
 assembly can be done for you in Resolve; then you trim and export.
 

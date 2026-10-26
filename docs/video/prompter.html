@@ -8,7 +8,6 @@
   /* Teleprompter for the on-camera clips. Put it on the Mac right behind the
      phone that's filming you.
        prompter.html?name=Your%20Name&school=Your%20High%20School
-       &ai=0 uses the 1:15 line without the languages (no AI notes)
        &band=low uses the low-band numbers (if only Low passes Check phone)
      Right arrow, space, or click: next clip. Left arrow: back.
      The lines match the script table in docs/SUBMISSION.md. */
@@ -34,7 +33,7 @@
 <script>
 const q = new URLSearchParams(location.search);
 const name = q.get("name") || "[Your Name]", school = q.get("school") || "[school]";
-const low = q.get("band") === "low", ai = q.get("ai") !== "0";
+const low = q.get("band") === "low";
 const BRACKET = "Only say the bracketed part if it's true and you can show the evidence.";
 const clips = [
   ["0000", "Slow and personal. Look right into the lens.", "I was born in Bangalore. My grandparents still live there, halfway around the world."],
@@ -45,7 +44,6 @@ const clips = [
   ["0038", "Explaining. (Covered by the diagram.)", `The phone works like sonar. It plays a chirp above ${low ? "16" : "18"} kilohertz and listens for the echoes, precisely enough to see a chest move a few millimeters with each breath.`],
   ["0051", "Showing off a little. (Covered by the breathing demo.)", "That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and Sentinel notices."],
   ["0103", "(Covered by the fall demo.)", "When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."],
-  ["0115", "(Covered by the morning note.)", ai ? "And every morning, the family gets a short note about the night, in English, Hindi, or Kannada." : "And every morning, the family gets a short note about the night."],
   ["0125", "Lean in on \"Here's the real code.\" (Covered by the code after that.)", low ? "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: a sixteen-and-a-half to eighteen-and-a-half kilohertz chirp, plus a nineteen-and-a-half kilohertz tone." : "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."],
   ["0136", "(Covered by the neural network code.)", "That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."],
   ["0146", "(Covered by the TypeScript code.)", "The same network is rewritten in TypeScript, so it runs right on the phone."],

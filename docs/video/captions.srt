@@ -46,66 +46,61 @@ If nobody answers in twenty seconds, the family
 gets an alert, even with the app closed.
 
 9
-00:01:15,000 --> 00:01:25,000
-And every morning, the family gets a short note
-about the night, in English, Hindi, or Kannada.
-
-10
-00:01:25,000 --> 00:01:36,000
+00:01:15,000 --> 00:01:26,000
 Here's the real code. The signal processing is
 Python, with NumPy and SciPy. The sound it plays:
 an 18-20 kHz chirp, plus a 21 kHz tone.
 
-11
-00:01:36,000 --> 00:01:46,000
+10
+00:01:26,000 --> 00:01:36,000
 That tone's Doppler shift shows how fast someone
 is moving. A convolutional neural network, trained in
 PyTorch, reads it to tell falls from everything else.
 
-12
-00:01:46,000 --> 00:01:52,000
+11
+00:01:36,000 --> 00:01:42,000
 The same network is rewritten in TypeScript,
 so it runs right on the phone.
 
-13
-00:01:52,000 --> 00:02:03,000
+12
+00:01:42,000 --> 00:01:53,000
 The server is Node.js. It sends encrypted push alerts
 and asks Claude, a large language model, to write the
 morning note from a few numbers, never audio.
 
-14
-00:02:03,000 --> 00:02:08,000
+13
+00:01:53,000 --> 00:01:58,000
 149 automated tests check it all
 against known answers.
 
-15
-00:02:14,000 --> 00:02:22,000
+14
+00:02:04,000 --> 00:02:12,000
 In simulation, the neural network caught every
 slow fall, where the first model caught 65%.
 
-16
-00:02:22,000 --> 00:02:29,000
+15
+00:02:12,000 --> 00:02:19,000
 False alarms from a dog running past:
 from 27% to zero.
 [In my own recorded tests, Sentinel caught X of Y falls.]
 
-17
-00:02:29,000 --> 00:02:40,000
+16
+00:02:19,000 --> 00:02:30,000
 I tested Sentinel with [5] families in Bangalore
 and [about 15] in Frisco.
 Next, I'm reaching out to nursing homes.
 
-18
-00:02:40,000 --> 00:02:45,000
+17
+00:02:30,000 --> 00:02:35,000
 If my grandparents fell tonight,
 I wouldn't have to wait until morning.
 
-19
-00:02:45,000 --> 00:02:49,000
+18
+00:02:35,000 --> 00:02:39,000
 With Sentinel, I'd know in under a minute.
 
-20
-00:02:49,000 --> 00:02:56,000
+19
+00:02:39,000 --> 00:02:46,000
 No camera in the room. Nothing to wear.
 Just a spare phone, keeping watch
 over the people we love.

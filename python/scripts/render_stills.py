@@ -35,6 +35,8 @@ def shots(name: str, school: str, repo: str) -> dict[str, str]:
     s = {
         "title": "cards.html?" + urlencode({"card": "title", **who}),
         "tools": "cards.html?card=tools",
+        "tests": "tests.html",
+        "diagram": "diagram.html?scene=breathing&t=9",
         "end": "cards.html?" + urlencode({"card": "end", **who, **({"repo": repo} if repo else {})}),
     }
     for k, (title, sub) in DEMOS.items():
@@ -60,7 +62,7 @@ def main() -> None:
             png = OUT / f"{name}.png"
             subprocess.run(
                 [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
-                 "--window-size=1920,1080", "--virtual-time-budget=5000", f"--user-data-dir={profile}",
+                 "--window-size=1920,1080", "--virtual-time-budget=6000", f"--user-data-dir={profile}",
                  f"--screenshot={png}", f"{VIDEO.as_uri()}/{page}"],
                 check=True, capture_output=True, timeout=60,
             )

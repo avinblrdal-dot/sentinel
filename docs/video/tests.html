@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel tests</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+  /* The `make test` summary for the video, copied from a real run of the
+     committed code (b903bdb, Oct 26 2026): 55 Python + 51 TypeScript + 43 server.
+     If the tests change, run `make test` again and update these lines. */
+  :root { --accent:#f2b705; --bg:#f3efdc; --brand:#14948a; --serif:"Fredoka",ui-rounded,system-ui,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,monospace; }
+  html, body { margin:0; height:100%; background:var(--bg); }
+  body { display:grid; place-items:center; }
+  .card { width:min(100vw,177.78vh); aspect-ratio:16/9; container-type:inline-size; display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+  .kicker { align-self:flex-start; margin-left:11%; font:600 1.35cqw/1 var(--serif); letter-spacing:.08em; text-transform:uppercase; color:var(--brand); margin-bottom:1.6cqw; }
+  .win { width:78%; background:#15201f; border-radius:1.1cqw; box-shadow:0 1.6cqw 4cqw rgba(20,40,38,.28); overflow:hidden; }
+  .bar { display:flex; gap:.6cqw; align-items:center; padding:.9cqw 1.2cqw; background:#1d2b2a; }
+  .bar i { width:.85cqw; aspect-ratio:1; border-radius:50%; }
+  .bar span { margin-left:1cqw; font:1.05cqw var(--mono); color:#6f8784; }
+  pre { margin:0; padding:1.6cqw 2cqw 2cqw; font:1.5cqw/1.6 var(--mono); color:#dfe9e6; white-space:pre-wrap; }
+  .p { color:#5fd3c4; } .ok { color:#7ee08a; } .dim { color:#6f8784; }
+  .chip { margin-top:1.8cqw; background:var(--brand); color:#f3efdc; font:500 1.55cqw/1.2 var(--serif); padding:.7cqw 1.6cqw; border-radius:99px; }
+  .chip::before { content:"› "; color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="kicker">Testing · pytest · Vitest · node:test</div>
+  <div class="win"><div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>Terminal · sentinel</span></div>
+<pre><span class="p">$</span> make test
+<span class="dim">cd python &amp;&amp; python -m pytest -q</span>
+<span class="ok">55 passed</span> in 11.29s
+<span class="dim">cd web &amp;&amp; npx tsc --noEmit &amp;&amp; npx vitest run</span>
+ Test Files  <span class="ok">7 passed</span> (7)
+      Tests  <span class="ok">51 passed</span> (51)
+<span class="dim">cd server &amp;&amp; node --test test/*.test.mjs</span>
+ℹ tests 43
+ℹ pass <span class="ok">43</span>
+ℹ fail 0</pre></div>
+  <div class="chip">149 tests, checked against known answers, all passing</div>
+</div>
+</body>
+</html>
