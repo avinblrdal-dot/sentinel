@@ -28,10 +28,10 @@ North Texas or across the world, like mine.
 
 6
 00:00:38,000 --> 00:00:51,000
-The phone works like sonar. It plays a chirp
-above 18 kilohertz and listens for the echoes,
-precisely enough to see a chest move a few
-millimeters with each breath.
+It works like a bat. The phone sends out a chirp
+above 18 kilohertz, too high for us to hear, and
+times the echoes so precisely it can see a chest
+rise a few millimeters with each breath.
 
 7
 00:00:51,000 --> 00:01:03,000
