@@ -22,7 +22,7 @@ numbers from your own tests, which don't exist until you run them.
 
 Framed like the 2025 winners: **who it helps, what it does, then how it's
 built, with the real code on screen.** CAC allows 1 to 3 minutes; with the end
-card this runs about 2:48, so time it and trim the demo pauses if you go over.
+card this runs about 2:26, so time it and trim the demo pauses if you go over.
 
 **It's just you.** Rows marked **on camera** are you talking to the lens.
 Everything else is your voice over a demo, a figure, or a code card, so you're
@@ -61,13 +61,12 @@ have the evidence ready (the recordings, the families' testimonials).
 | 1:25 | **On camera** for the first sentence, then `code-chirp-0.png` dissolving to `code-chirp.png`. | **Tools:** *"Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."* |
 | 1:36 | `code-cnn-0.png` dissolving to `code-cnn.png`. Voice-over. | *"That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."* |
 | 1:46 | `code-phone-0.png` dissolving to `code-phone.png`. Voice-over. | *"The same network is rewritten in TypeScript, so it runs right on the phone."* |
-| 1:52 | `code-claude.png`, then `tools.png`. Voice-over. | *"The server is Node.js. It sends encrypted push alerts and asks Claude, a large language model, to write the morning note from a few of the night's numbers, never audio."* |
-| 2:14 | Figures `08-stress-test.png`, then `09-dog-false-alarms.png`. Voice-over. | **Honest numbers:** *"In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. [In my own recorded tests, Sentinel caught X of Y falls.]"* |
-| 2:29 | **On camera.** Cut to a family's clip if you have one (with permission, under 4 seconds). | *"I tested Sentinel with [5] families in Bangalore and [about 15] in Frisco. [One short testimonial.] Next, I'm reaching out to nursing homes."* |
-| 2:40 | **The 0:06 dresser shot again**, same framing, then the alert from Demo 2. Voice-over. | *"If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."* |
-| 2:49 | **On camera**, then `end.png` for three seconds. | *"No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."* |
+| 1:52 | Figures `08-stress-test.png`, then `09-dog-false-alarms.png`. Voice-over. | **Honest numbers:** *"In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. [In my own recorded tests, Sentinel caught X of Y falls.]"* |
+| 2:07 | **On camera.** Cut to a family's clip if you have one (with permission, under 4 seconds). | *"I tested Sentinel with [5] families in Bangalore and [about 15] in Frisco. [One short testimonial.] Next, I'm reaching out to nursing homes."* |
+| 2:18 | **The 0:06 dresser shot again**, same framing, then the alert from Demo 2. Voice-over. | *"If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."* |
+| 2:27 | **On camera**, then `end.png` for three seconds. | *"No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."* |
 
-**Before you film the 2:14 line:** if you haven't recorded real falls yet,
+**Before you film the 1:52 line:** if you haven't recorded real falls yet,
 cut the bracketed sentence and keep "In simulation." Never say a real-world
 accuracy you can't show.
 
@@ -88,11 +87,11 @@ recorder), a stack of books, and a mattress or couch cushions on the floor.
    your eyes stay near the lens. Do two or three takes of each row, pausing a
    second before and after, in your own words but with every claim and number
    unchanged. Keep the best take of each row and name it by the row's time:
-   `0000.mov`, `0006.mov`, … `0249.mov`. Sentinel stays off for these.
+   `0000.mov`, `0006.mov`, … `0227.mov`. Sentinel stays off for these.
 2. **The dresser shot** (1 minute). Any phone on a dresser in a dark bedroom,
    lights off, filmed for 10 seconds with no talking. Use the Mac's camera
    (Photo Booth, Video) if your phone is the one on the dresser. Save it as
-   `dresser.mov`; it's used at 0:06 and again at 2:40.
+   `dresser.mov`; it's used at 0:06 and again at 2:18.
 3. **Start Sentinel for the demos.** In Terminal: `make tunnel`. It prints an
    `https://….trycloudflare.com` address.
    - Phone: open that address, set the room and a household code, tap
@@ -121,7 +120,7 @@ minute" is the 20-second countdown plus push delivery; check that your Demo 2
 take really is under a minute before you say it.
 
 **Editing.** DaVinci Resolve. Put everything in a `footage/` folder in this
-project: the row clips (`0000.mov` … `0249.mov`), `dresser.mov`, a photo
+project: the row clips (`0000.mov` … `0227.mov`), `dresser.mov`, a photo
 `grandparents.jpg`, and the recordings `demo1-phone.mp4`,
 `demo2-mac.mov`, and `demo2-phone.mp4`. The row clips go down in order on the bottom track, and the demos,
 figures, and code cards go above them over the voice-over parts. That

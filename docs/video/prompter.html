@@ -47,10 +47,10 @@ const clips = [
   ["0125", "Lean in on \"Here's the real code.\" (Covered by the code after that.)", low ? "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: a sixteen-and-a-half to eighteen-and-a-half kilohertz chirp, plus a nineteen-and-a-half kilohertz tone." : "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."],
   ["0136", "(Covered by the neural network code.)", "That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."],
   ["0146", "(Covered by the TypeScript code.)", "The same network is rewritten in TypeScript, so it runs right on the phone."],
-  ["0214", "Steady, factual. (Covered by the two figures.)", "In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. <span class=br>[In my own recorded tests, Sentinel caught X of Y falls.]</span>", BRACKET],
-  ["0229", "Proud but honest. Leave a short pause where a testimonial might go.", "I tested Sentinel with <span class=br>[5]</span> families in Bangalore and <span class=br>[about 15]</span> in Frisco. Next, I'm reaching out to nursing homes.", BRACKET],
-  ["0240", "Slow. This answers the opening. (Covered by the dresser shot.)", "If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."],
-  ["0249", "Look straight into the lens. Slow down. Small smile at the very end, then hold still for two seconds.", "No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."],
+  ["0152", "Steady, factual. (Covered by the two figures.)", "In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. <span class=br>[In my own recorded tests, Sentinel caught X of Y falls.]</span>", BRACKET],
+  ["0207", "Proud but honest. Leave a short pause where a testimonial might go.", "I tested Sentinel with <span class=br>[5]</span> families in Bangalore and <span class=br>[about 15]</span> in Frisco. Next, I'm reaching out to nursing homes.", BRACKET],
+  ["0218", "Slow. This answers the opening. (Covered by the dresser shot.)", "If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."],
+  ["0227", "Look straight into the lens. Slow down. Small smile at the very end, then hold still for two seconds.", "No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."],
 ];
 let i = 0;
 try { i = Math.min(+localStorage.getItem("prompter.i") || 0, clips.length - 1); } catch {}
