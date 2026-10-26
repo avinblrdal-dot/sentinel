@@ -78,7 +78,7 @@ the file as-is. Fill in your name and school.
 You need your phone (the sensor), your Mac (the family's device and your
 recorder), a stack of books, and a mattress or couch cushions on the floor.
 
-1. **Say every line to the camera** (all 18 rows, about 20 minutes), even the
+1. **Say every line to the camera** (all 15 rows, about 20 minutes), even the
    voice-over ones: in the edit, the demo or code card covers your face while
    your voice keeps going, so there's nothing to record separately and the
    sound always matches. Prop the phone on books at eye level, landscape, an
