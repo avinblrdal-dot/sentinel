@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel prompter</title>
+<style>
+  /* Teleprompter for the on-camera clips. Put it on the Mac right behind the
+     phone that's filming you.
+       prompter.html?name=Your%20Name&school=Your%20High%20School
+       &ai=0 uses the 1:15 line without the languages (no AI notes)
+       &band=low uses the low-band numbers (if only Low passes Check phone)
+     Right arrow, space, or click: next clip. Left arrow: back.
+     The lines match the script table in docs/SUBMISSION.md. */
+  :root { color-scheme:dark; }
+  html, body { margin:0; height:100%; background:#0d1312; color:#f3efdc; font-family:system-ui,sans-serif; }
+  body { display:flex; flex-direction:column; padding:3vh 5vw; box-sizing:border-box; cursor:pointer; user-select:none; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; font-size:2.2vw; color:#9fb3af; }
+  .top b { color:#f2b705; font-weight:600; }
+  .how { margin-top:1.2vh; font-size:2vw; color:#5fd3c4; }
+  .line { flex:1; display:flex; align-items:center; font-size:5vw; line-height:1.3; font-weight:600; text-wrap:pretty; }
+  .line .br { color:#f2b705; }
+  .warn { font-size:1.8vw; color:#f59e7a; min-height:2.4vw; }
+  .bar { height:6px; background:#22312f; border-radius:3px; margin-top:2vh; }
+  .bar i { display:block; height:100%; background:#14948a; border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="top"><span id="count"></span><span>save as <b id="file"></b></span></div>
+<div class="how" id="how"></div>
+<div class="line" id="line"></div>
+<div class="warn" id="warn"></div>
+<div class="bar"><i id="prog"></i></div>
+<script>
+const q = new URLSearchParams(location.search);
+const name = q.get("name") || "[Your Name]", school = q.get("school") || "[school]";
+const low = q.get("band") === "low", ai = q.get("ai") !== "0";
+const BRACKET = "Only say the bracketed part if it's true and you can show the evidence.";
+const clips = [
+  ["0000", "Slow and personal. Look right into the lens.", "I was born in Bangalore. My grandparents still live there, halfway around the world."],
+  ["0006", "Quiet, serious. (Your face is covered by the dresser shot.)", "If one of them fell at night, I might not know until morning."],
+  ["0012", "Smile. This is the introduction.", `I'm ${name}, from ${school}, and this is Sentinel.`],
+  ["0017", "Hold up a spare phone if you have one. Clear and confident: this is the one-sentence purpose.", "Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."],
+  ["0027", "Warm. The end is personal: \"like mine.\"", "It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."],
+  ["0038", "Explaining. (Covered by the diagram.)", `The phone works like sonar. It plays a chirp above ${low ? "16" : "18"} kilohertz and listens for the echoes, precisely enough to see a chest move a few millimeters with each breath.`],
+  ["0051", "Showing off a little. (Covered by the breathing demo.)", "That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and Sentinel notices."],
+  ["0103", "(Covered by the fall demo.)", "When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."],
+  ["0115", "(Covered by the morning note.)", ai ? "And every morning, the family gets a short note about the night, in English, Hindi, or Kannada." : "And every morning, the family gets a short note about the night."],
+  ["0125", "Lean in on \"Here's the real code.\" (Covered by the code after that.)", low ? "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: a sixteen-and-a-half to eighteen-and-a-half kilohertz chirp, plus a nineteen-and-a-half kilohertz tone." : "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."],
+  ["0136", "(Covered by the neural network code.)", "That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."],
+  ["0146", "(Covered by the TypeScript code.)", "The same network is rewritten in TypeScript, so it runs right on the phone."],
+  ["0214", "Steady, factual. (Covered by the two figures.)", "In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. <span class=br>[In my own recorded tests, Sentinel caught X of Y falls.]</span>", BRACKET],
+  ["0229", "Proud but honest. Leave a short pause where a testimonial might go.", "I tested Sentinel with <span class=br>[5]</span> families in Bangalore and <span class=br>[about 15]</span> in Frisco. Next, I'm reaching out to nursing homes.", BRACKET],
+  ["0240", "Slow. This answers the opening. (Covered by the dresser shot.)", "If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."],
+  ["0249", "Look straight into the lens. Slow down. Small smile at the very end, then hold still for two seconds.", "No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."],
+];
+let i = 0;
+try { i = Math.min(+localStorage.getItem("prompter.i") || 0, clips.length - 1); } catch {}
+const $ = (id) => document.getElementById(id);
+function show() {
+  const [file, how, line, warn] = clips[i];
+  $("count").textContent = `Clip ${i + 1} of ${clips.length} · ${file.slice(0, 2).replace(/^0/, "")}:${file.slice(2)}`;
+  $("file").textContent = `${file}.mov`;
+  $("how").textContent = how;
+  $("line").innerHTML = line;
+  $("warn").textContent = warn ?? "";
+  $("prog").style.width = `${((i + 1) / clips.length) * 100}%`;
+  try { localStorage.setItem("prompter.i", i); } catch {}
+}
+const go = (d) => { i = Math.max(0, Math.min(clips.length - 1, i + d)); show(); };
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(1); }
+  if (e.key === "ArrowLeft") go(-1);
+});
+addEventListener("click", () => go(1));
+show();
+</script>
+</body>
+</html>
