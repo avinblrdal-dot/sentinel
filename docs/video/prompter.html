@@ -36,28 +36,29 @@ const name = q.get("name") || "[Your Name]", school = q.get("school") || "[schoo
 const low = q.get("band") === "low";
 const BRACKET = "Only say the bracketed part if it's true and you can show the evidence.";
 const clips = [
-  ["0000", "Slow and personal. Look right into the lens.", "I was born in Bangalore. My grandparents still live there, halfway around the world."],
-  ["0006", "Quiet, serious. (Your face is covered by the dresser shot.)", "If one of them fell at night, I might not know until morning."],
-  ["0012", "Smile. This is the introduction.", `I'm ${name}, from ${school}, and this is Sentinel.`],
-  ["0017", "Hold up a spare phone if you have one. Clear and confident: this is the one-sentence purpose.", "Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."],
-  ["0027", "Warm. The end is personal: \"like mine.\"", "It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."],
-  ["0038", "Explaining. (Covered by the diagram.)", `It works like a bat. The phone sends out a chirp above ${low ? "16" : "18"} kilohertz, too high for us to hear, and times the echoes so precisely it can see a chest rise a few millimeters with each breath.`],
-  ["0051", "Showing off a little. (Covered by the breathing demo.)", "That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and Sentinel notices."],
-  ["0103", "(Covered by the fall demo.)", "When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."],
-  ["0125", "Lean in on \"Here's the real code.\" (Covered by the code after that.)", low ? "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: a sixteen-and-a-half to eighteen-and-a-half kilohertz chirp, plus a nineteen-and-a-half kilohertz tone." : "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."],
-  ["0136", "(Covered by the neural network code.)", "That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."],
-  ["0146", "(Covered by the TypeScript code.)", "The same network is rewritten in TypeScript, so it runs right on the phone."],
-  ["0152", "Steady, factual. (Covered by the two figures.)", "In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. <span class=br>[In my own recorded tests, Sentinel caught X of Y falls.]</span>", BRACKET],
-  ["0207", "Proud but honest. Leave a short pause where a testimonial might go.", "I tested Sentinel with <span class=br>[5]</span> families in Bangalore and <span class=br>[about 15]</span> in Frisco. Next, I'm reaching out to nursing homes.", BRACKET],
-  ["0218", "Slow. This answers the opening. (Covered by the dresser shot.)", "If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."],
-  ["0227", "Look straight into the lens. Slow down. Small smile at the very end, then hold still for two seconds.", "No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."],
+  ["01", "Slow and personal. Look right into the lens.", "I was born in Bangalore. My grandparents still live there, halfway around the world."],
+  ["02", "Quiet, serious. (Your face is covered by the dresser shot.)", "If one of them fell at night, I might not know until morning. And about one in four older adults falls every year."],
+  ["03", "Smile. This is the introduction.", `I'm ${name}, from ${school}, and this is Sentinel.`],
+  ["04", "Hold up a spare phone if you have one. Clear and confident: this is the one-sentence purpose.", "Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."],
+  ["05", "Warm. The end is personal: \"like mine.\"", "It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."],
+  ["06", "Explaining. (Covered by the diagram.)", `It works like a bat. The phone sends out a chirp above ${low ? "16" : "18"} kilohertz, too high for us to hear, and times the echoes so precisely it can see a chest rise a few millimeters with each breath.`],
+  ["07", "Showing off a little. (Covered by the breathing demo.)", "That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and if it stays flat for ten seconds, Sentinel notices."],
+  ["08", "(Covered by the fall demo.)", "When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."],
+  ["09", "Lean in on \"Here's the real code.\" (Covered by the code after that.)", low ? "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: a sixteen-and-a-half to eighteen-and-a-half kilohertz chirp, plus a nineteen-and-a-half kilohertz tone." : "Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."],
+  ["10", "(Covered by the neural network code.)", "That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."],
+  ["11", "(Covered by the TypeScript code.)", "The same network is rewritten in TypeScript, so it runs right on the phone."],
+  ["12", "Look right at the lens. This is the privacy promise.", "So everything it hears is processed on the phone itself, and the sound never leaves the room."],
+  ["13", "Steady, factual. (Covered by the two figures.)", "In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. <span class=br>[In my own recorded tests, Sentinel caught X of Y falls.]</span>", BRACKET],
+  ["14", "Proud but honest. Leave a short pause where a testimonial might go.", "I tested Sentinel with <span class=br>[5]</span> families in Bangalore and <span class=br>[about 15]</span> in Frisco. Next, I'm reaching out to nursing homes.", BRACKET],
+  ["15", "Slow. This answers the opening. (Covered by the dresser shot.)", "If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."],
+  ["16", "Look straight into the lens. Slow down. Small smile at the very end, then hold still for two seconds.", "No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."],
 ];
 let i = 0;
 try { i = Math.min(+localStorage.getItem("prompter.i") || 0, clips.length - 1); } catch {}
 const $ = (id) => document.getElementById(id);
 function show() {
   const [file, how, line, warn] = clips[i];
-  $("count").textContent = `Clip ${i + 1} of ${clips.length} · ${file.slice(0, 2).replace(/^0/, "")}:${file.slice(2)}`;
+  $("count").textContent = `Clip ${i + 1} of ${clips.length}`;
   $("file").textContent = `${file}.mov`;
   $("how").textContent = how;
   $("line").innerHTML = line;

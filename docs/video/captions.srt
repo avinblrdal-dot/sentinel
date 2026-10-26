@@ -5,91 +5,102 @@ My grandparents still live there,
 halfway around the world.
 
 2
-00:00:06,000 --> 00:00:12,000
+00:00:06,000 --> 00:00:11,000
 If one of them fell at night,
 I might not know until morning.
 
 3
-00:00:12,000 --> 00:00:17,000
+00:00:11,000 --> 00:00:16,000
+And about one in four older adults
+falls every year.
+
+4
+00:00:16,000 --> 00:00:21,000
 I'm [Your Name], from [school],
 and this is Sentinel.
 
-4
-00:00:17,000 --> 00:00:27,000
+5
+00:00:21,000 --> 00:00:31,000
 Sentinel turns a spare phone into a fall and
 breathing sensor that uses sound too high for
 people to hear: nothing to wear, no camera.
 
-5
-00:00:27,000 --> 00:00:38,000
+6
+00:00:31,000 --> 00:00:42,000
 It's for older adults who live alone, and the
 families who worry about them, across town in
 North Texas or across the world, like mine.
 
-6
-00:00:38,000 --> 00:00:51,000
+7
+00:00:42,000 --> 00:00:55,000
 It works like a bat. The phone sends out a chirp
 above 18 kilohertz, too high for us to hear, and
 times the echoes so precisely it can see a chest
 rise a few millimeters with each breath.
 
-7
-00:00:51,000 --> 00:01:03,000
+8
+00:00:55,000 --> 00:01:10,000
 That's me, lying in bed across the room.
 The wave is my breathing. When I hold my breath,
-the line goes flat, and Sentinel notices.
+the line goes flat, and if it stays flat
+for ten seconds, Sentinel notices.
 
-8
-00:01:03,000 --> 00:01:15,000
+9
+00:01:10,000 --> 00:01:32,000
 When it thinks someone fell, it asks first.
 If nobody answers in twenty seconds, the family
 gets an alert, even with the app closed.
 
-9
-00:01:15,000 --> 00:01:26,000
+10
+00:01:32,000 --> 00:01:43,000
 Here's the real code. The signal processing is
 Python, with NumPy and SciPy. The sound it plays:
 an 18-20 kHz chirp, plus a 21 kHz tone.
 
-10
-00:01:26,000 --> 00:01:36,000
+11
+00:01:43,000 --> 00:01:53,000
 That tone's Doppler shift shows how fast someone
 is moving. A convolutional neural network, trained in
 PyTorch, reads it to tell falls from everything else.
 
-11
-00:01:36,000 --> 00:01:42,000
+12
+00:01:53,000 --> 00:01:59,000
 The same network is rewritten in TypeScript,
 so it runs right on the phone.
 
-12
-00:01:42,000 --> 00:01:50,000
+13
+00:01:59,000 --> 00:02:05,000
+So everything it hears is processed on the phone
+itself, and the sound never leaves the room.
+
+14
+00:02:05,000 --> 00:02:13,000
 In simulation, the neural network caught every
 slow fall, where the first model caught 65%.
 
-13
-00:01:50,000 --> 00:01:57,000
+15
+00:02:13,000 --> 00:02:20,000
 False alarms from a dog running past:
 from 27% to zero.
 [In my own recorded tests, Sentinel caught X of Y falls.]
 
-14
-00:01:57,000 --> 00:02:08,000
+16
+00:02:20,000 --> 00:02:31,000
 I tested Sentinel with [5] families in Bangalore
 and [about 15] in Frisco.
 Next, I'm reaching out to nursing homes.
 
-15
-00:02:08,000 --> 00:02:13,000
+17
+00:02:31,000 --> 00:02:36,000
 If my grandparents fell tonight,
 I wouldn't have to wait until morning.
 
-16
-00:02:13,000 --> 00:02:17,000
+18
+00:02:36,000 --> 00:02:40,000
 With Sentinel, I'd know in under a minute.
 
-17
-00:02:17,000 --> 00:02:24,000
+19
+00:02:40,000 --> 00:02:47,000
 No camera in the room. Nothing to wear.
 Just a spare phone, keeping watch
 over the people we love.

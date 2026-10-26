@@ -22,7 +22,7 @@ numbers from your own tests, which don't exist until you run them.
 
 Framed like the 2025 winners: **who it helps, what it does, then how it's
 built, with the real code on screen.** CAC allows 1 to 3 minutes; with the end
-card this runs about 2:26, so time it and trim the demo pauses if you go over.
+card this runs about 2:45, so time it and trim the demo pauses if you go over.
 
 **It's just you.** Rows marked **on camera** are you talking to the lens.
 Everything else is your voice over a demo, a figure, or a code card, so you're
@@ -51,22 +51,26 @@ have the evidence ready (the recordings, the families' testimonials).
 | Time | Shot | Words |
 |---|---|---|
 | 0:00 | **On camera.** | *"I was born in Bangalore. My grandparents still live there, halfway around the world."* |
-| 0:06 | `dresser.mov`: a phone on a dresser in a dark bedroom. Voice-over. | *"If one of them fell at night, I might not know until morning."* |
-| 0:12 | **On camera**, then `title.png` for two seconds. | *"I'm [Your Name], from [school], and this is Sentinel."* |
-| 0:17 | **On camera** (hold up a spare phone if you have one). | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
-| 0:27 | **On camera**, then a photo of your grandparents (ask them first). | **Audience:** *"It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."* |
-| 0:38 | `diagram.png`, then figure `01-sonar-range-profile.png`. Voice-over. | *"It works like a bat. The phone sends out a chirp above 18 kilohertz, too high for us to hear, and times the echoes so precisely it can see a chest rise a few millimeters with each breath."* |
-| 0:51 | **Demo 1:** the phone's screen recording, placed in the dashed phone outline on `demo-breathing.png`. Voice-over. | *"That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and Sentinel notices."* |
-| 1:03 | **Demo 2:** the Mac recording (you drop onto the mattress, then the alert appears), with the phone's "Did you fall?" countdown on `demo-fall.png` in between. Speed the wait up 4× and put "4×" on screen. Voice-over. | *"When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."* |
-| 1:25 | **On camera** for the first sentence, then `code-chirp-0.png` dissolving to `code-chirp.png`. | **Tools:** *"Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."* |
-| 1:36 | `code-cnn-0.png` dissolving to `code-cnn.png`. Voice-over. | *"That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."* |
-| 1:46 | `code-phone-0.png` dissolving to `code-phone.png`. Voice-over. | *"The same network is rewritten in TypeScript, so it runs right on the phone."* |
-| 1:52 | Figures `08-stress-test.png`, then `09-dog-false-alarms.png`. Voice-over. | **Honest numbers:** *"In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. [In my own recorded tests, Sentinel caught X of Y falls.]"* |
-| 2:07 | **On camera.** Cut to a family's clip if you have one (with permission, under 4 seconds). | *"I tested Sentinel with [5] families in Bangalore and [about 15] in Frisco. [One short testimonial.] Next, I'm reaching out to nursing homes."* |
-| 2:18 | **The 0:06 dresser shot again**, same framing, then the alert from Demo 2. Voice-over. | *"If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."* |
-| 2:27 | **On camera**, then `end.png` for three seconds. | *"No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."* |
+| 0:06 | `dresser.mov`: a phone on a dresser in a dark bedroom. Voice-over. | *"If one of them fell at night, I might not know until morning. And about one in four older adults falls every year."* |
+| 0:16 | **On camera**, then `title.png` for two seconds. | *"I'm [Your Name], from [school], and this is Sentinel."* |
+| 0:21 | **On camera** (hold up a spare phone if you have one). | **One sentence:** *"Sentinel turns a spare phone into a fall and breathing sensor that uses sound too high for people to hear, so there's nothing to wear and no camera in the room."* |
+| 0:31 | **On camera**, then a photo of your grandparents (ask them first). | **Audience:** *"It's for older adults who live alone, and the families who worry about them, whether they're across town in North Texas or across the world, like mine."* |
+| 0:42 | `diagram.png`, then figure `01-sonar-range-profile.png`. Voice-over. | *"It works like a bat. The phone sends out a chirp above 18 kilohertz, too high for us to hear, and times the echoes so precisely it can see a chest rise a few millimeters with each breath."* |
+| 0:55 | **Demo 1:** the phone's screen recording, placed in the dashed phone outline on `demo-breathing.png`. Voice-over. | *"That's me, lying in bed across the room. The wave is my breathing. When I hold my breath, the line goes flat, and if it stays flat for ten seconds, Sentinel notices."* |
+| 1:10 | **Demo 2:** the Mac recording (you drop onto the mattress, then the alert appears), with the phone's "Did you fall?" countdown on `demo-fall.png` in between. Speed the wait up 4× and put "4×" on screen. Voice-over. | *"When it thinks someone fell, it asks first. If nobody answers in twenty seconds, the family gets an alert, even with the app closed."* |
+| 1:32 | **On camera** for the first sentence, then `code-chirp-0.png` dissolving to `code-chirp.png`. | **Tools:** *"Here's the real code. The signal processing is Python, with NumPy and SciPy. This is the sound it plays: an 18-to-20 kilohertz chirp, plus a 21 kilohertz tone."* |
+| 1:43 | `code-cnn-0.png` dissolving to `code-cnn.png`. Voice-over. | *"That tone's Doppler shift shows how fast someone is moving. A convolutional neural network, trained in PyTorch, reads it to tell falls from everything else."* |
+| 1:53 | `code-phone-0.png` dissolving to `code-phone.png`. Voice-over. | *"The same network is rewritten in TypeScript, so it runs right on the phone."* |
+| 1:59 | **On camera.** | **Privacy:** *"So everything it hears is processed on the phone itself, and the sound never leaves the room."* |
+| 2:05 | Figures `08-stress-test.png`, then `09-dog-false-alarms.png`. Voice-over. | **Honest numbers:** *"In simulation, the neural network caught every slow fall, where the first model caught sixty-five percent. False alarms from a dog running past dropped from twenty-seven percent to zero. [In my own recorded tests, Sentinel caught X of Y falls.]"* |
+| 2:20 | **On camera.** Cut to a family's clip if you have one (with permission, under 4 seconds). | *"I tested Sentinel with [5] families in Bangalore and [about 15] in Frisco. [One short testimonial.] Next, I'm reaching out to nursing homes."* |
+| 2:31 | **The 0:06 dresser shot again**, same framing, then the alert from Demo 2. Voice-over. | *"If my grandparents fell tonight, I wouldn't have to wait until morning. With Sentinel, I'd know in under a minute."* |
+| 2:40 | **On camera**, then `end.png` for three seconds. | *"No camera in the room. Nothing to wear. Just a spare phone, keeping watch over the people we love."* |
 
-**Before you film the 1:52 line:** if you haven't recorded real falls yet,
+**The falls statistic** (0:06) is from the CDC: about 1 in 4 adults 65 and older
+report a fall each year (cdc.gov/falls).
+
+**Before you film the 2:05 line:** if you haven't recorded real falls yet,
 cut the bracketed sentence and keep "In simulation." Never say a real-world
 accuracy you can't show.
 
@@ -78,7 +82,7 @@ the file as-is. Fill in your name and school.
 You need your phone (the sensor), your Mac (the family's device and your
 recorder), a stack of books, and a mattress or couch cushions on the floor.
 
-1. **Say every line to the camera** (all 15 rows, about 20 minutes), even the
+1. **Say every line to the camera** (all 16 rows, about 20 minutes), even the
    voice-over ones: in the edit, the demo or code card covers your face while
    your voice keeps going, so there's nothing to record separately and the
    sound always matches. Prop the phone on books at eye level, landscape, an
@@ -86,12 +90,12 @@ recorder), a stack of books, and a mattress or couch cushions on the floor.
    fans off. Put the script in big text on the Mac right behind the phone so
    your eyes stay near the lens. Do two or three takes of each row, pausing a
    second before and after, in your own words but with every claim and number
-   unchanged. Keep the best take of each row and name it by the row's time:
-   `0000.mov`, `0006.mov`, … `0227.mov`. Sentinel stays off for these.
+   unchanged. Keep the best take of each row and name it by the row's number:
+   `01.mov`, `02.mov`, … `16.mov` (the teleprompter shows each name). Sentinel stays off for these.
 2. **The dresser shot** (1 minute). Any phone on a dresser in a dark bedroom,
-   lights off, filmed for 10 seconds with no talking. Use the Mac's camera
+   lights off, filmed for 15 seconds with no talking. Use the Mac's camera
    (Photo Booth, Video) if your phone is the one on the dresser. Save it as
-   `dresser.mov`; it's used at 0:06 and again at 2:18.
+   `dresser.mov`; it's used at 0:06 and again at 2:31.
 3. **Start Sentinel for the demos.** In Terminal: `make tunnel`. It prints an
    `https://….trycloudflare.com` address.
    - Phone: open that address, set the room and a household code, tap
@@ -120,7 +124,7 @@ minute" is the 20-second countdown plus push delivery; check that your Demo 2
 take really is under a minute before you say it.
 
 **Editing.** DaVinci Resolve. Put everything in a `footage/` folder in this
-project: the row clips (`0000.mov` … `0227.mov`), `dresser.mov`, a photo
+project: the row clips (`01.mov` … `16.mov`), `dresser.mov`, a photo
 `grandparents.jpg`, and the recordings `demo1-phone.mp4`,
 `demo2-mac.mov`, and `demo2-phone.mp4`. The row clips go down in order on the bottom track, and the demos,
 figures, and code cards go above them over the voice-over parts. That
