@@ -100,10 +100,9 @@ recorder), a stack of books, and a mattress or couch cushions on the floor.
    your voice keeps going, so there's nothing to record separately and the
    sound always matches. Prop the phone on books at eye level, landscape, an
    arm and a half away, framed chest-up. Face a window, in a quiet room with
-   fans off. Put the Mac a few feet behind you, over one shoulder, showing
-   `docs/video/diagram.html` full screen at half brightness, so the sonar
-   animation is in the background. Read each line just before its take and
-   say it to the lens. Do two or three takes of each row, pausing a
+   fans off. Paste `docs/video/teleprompter.txt` into a teleprompter app that
+   records with the front camera, so the words scroll right under the lens,
+   and stop and start the recording at each CLIP marker. Do two or three takes of each row, pausing a
    second before and after, in your own words but with every claim and number
    unchanged. Keep the best take of each row and name it by the row's number:
    `01.mov`, `02.mov`, … `17.mov` (the teleprompter shows each name). Sentinel stays off for these.
