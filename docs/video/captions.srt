@@ -1,161 +1,194 @@
 1
-00:00:00,000 --> 00:00:04,000
+00:00:01,350 --> 00:00:03,930
 One night, my grandpa fell in his room.
 
 2
-00:00:04,000 --> 00:00:07,408
-He was staying with us for a few weeks.
+00:00:03,970 --> 00:00:07,790
+He was staying with my family for a few
+weeks, my whole family was home, yet none of
 
 3
-00:00:07,408 --> 00:00:13,000
-My whole family was home, and none of us knew
-until the morning.
+00:00:07,830 --> 00:00:09,550
+us knew he fell until the morning.
 
 4
-00:00:13,000 --> 00:00:19,000
-Every year, one in four Americans over
-sixty-five falls, according to the CDC.
+00:00:09,950 --> 00:00:14,530
+Every single year, one in four Americans
+over the age of 65 falls according to the
 
 5
-00:00:19,000 --> 00:00:24,000
-I'm [Your Name], from [school], and that night
-is why I started Sentinel.
+00:00:14,570 --> 00:00:15,030
+CDC.
 
 6
-00:00:24,000 --> 00:00:33,385
-Sentinel turns a spare phone into a fall and
-breathing sensor for older adults living alone,
-using sound too high to hear.
+00:00:15,490 --> 00:00:19,970
+I'm Avin from Reedy High School, and that
+night is why I started Sentinel.
 
 7
-00:00:33,385 --> 00:00:37,000
-No camera, nothing to wear, no button to press.
+00:00:20,550 --> 00:00:24,470
+Sentinel turns a spare phone into a fall and
+breathing sensor.
 
 8
-00:00:37,000 --> 00:00:40,000
-Three technologies make it work.
+00:00:24,510 --> 00:00:26,150
+It can also use your regular old phone.
 
 9
-00:00:40,000 --> 00:00:41,000
-First, sonar.
+00:00:26,190 --> 00:00:30,110
+It's for older adults living alone using
+sound too high to hear.
 
 10
-00:00:41,000 --> 00:00:51,000
-Like a bat, the phone plays a chirp from 18 to
-20 kilohertz, over twenty times a second, and
-times every echo out to three meters.
+00:00:30,250 --> 00:00:33,090
+No camera, nothing to wear, no buttons to
+press.
 
 11
-00:00:51,000 --> 00:00:54,220
-Here's the code, in Python with NumPy and SciPy.
+00:00:33,330 --> 00:00:34,990
+Three different technologies make it work.
 
 12
-00:00:54,220 --> 00:01:02,000
-Each sound wave is about two centimeters long,
-so tracking the echo's phase reveals a chest
-rising just millimeters.
+00:00:35,370 --> 00:00:40,490
+First, sonar. Like a bat, the phone plays a
+chirp from 18 to 20 kilohertz over 20
 
 13
-00:01:02,000 --> 00:01:08,152
+00:00:40,530 --> 00:00:43,530
+times a second, and times every echo out to
+3 meters.
+
+14
+00:00:43,950 --> 00:00:47,270
+Here's the code, in Python with NumPy and
+SciPy.
+
+15
+00:00:47,310 --> 00:00:51,390
+Each sound wave is about 2 centimeters long,
+so tracking the echo's phase reveals a
+
+16
+00:00:51,430 --> 00:00:53,270
+chest rising just millimeters.
+
+17
+00:00:53,530 --> 00:00:56,750
 That's me, across the room. The wave is my
 breathing.
 
-14
-00:01:08,152 --> 00:01:15,000
-I hold my breath, and after ten seconds,
+18
+00:00:56,870 --> 00:01:00,350
+I hold my breath, and after 10 seconds,
 Sentinel flags it.
 
-15
-00:01:15,000 --> 00:01:16,556
-Second, a neural network.
-
-16
-00:01:16,556 --> 00:01:21,537
-A steady 21 kilohertz tone shifts pitch when
-anything moves: the Doppler effect.
-
-17
-00:01:21,537 --> 00:01:30,000
-A one-dimensional convolutional network with
-over ten thousand weights, trained in PyTorch on
-579 simulated recordings, reads that shift to
-spot a fall.
-
-18
-00:01:31,000 --> 00:01:40,000
-The same network, rewritten in TypeScript, runs
-right on the phone, tested to match the Python
-version, so the audio never leaves the room.
-
 19
-00:01:40,000 --> 00:01:48,286
-In simulation, it caught every slow fall, where
-a simpler model caught sixty-five percent, and
-false alarms from a dog running past dropped
-from twenty-seven percent to zero.
+00:01:06,290 --> 00:01:11,230
+Second, a neural network. A steady 21
+kilohertz tone shifts pitch when anything
 
 20
-00:01:48,286 --> 00:01:51,000
-[In my own recorded tests, Sentinel caught X of
-Y falls.]
+00:01:11,270 --> 00:01:15,570
+moves, the Doppler effect. A one-dimensional
+convolutional network with over 10,000
 
 21
-00:01:51,000 --> 00:01:56,093
-Third, the alerts. Here's that night again, this
-time with Sentinel.
+00:01:15,610 --> 00:01:22,530
+weights trained in PyTorch on 579 simulated
+recordings reads that shift to spot a
 
 22
-00:01:56,093 --> 00:02:01,335
-It asks first, with a twenty-second countdown.
-Nobody taps, so a Node.
+00:01:22,570 --> 00:01:23,230
+fall.
 
 23
-00:02:01,335 --> 00:02:08,000
-js server sends an encrypted push alert to the
-family's phones, even with the app closed.
+00:01:23,810 --> 00:01:28,170
+The same network rewritten in TypeScript
+runs right on your phone running Sentinel,
 
 24
-00:02:08,000 --> 00:02:16,363
-I kept the design simple on purpose: if my
-grandpa can't understand it at two in the
-morning, it doesn't work.
+00:01:28,210 --> 00:01:32,230
+tested to match the Python version so the
+audio never leaves the room.
 
 25
-00:02:16,363 --> 00:02:21,000
-One question, giant letters, and tap anywhere
-for "I'm okay."
+00:01:32,610 --> 00:01:37,370
+In simulation, it caught every single slow
+fall, where a simpler model caught 65%,
 
 26
-00:02:21,000 --> 00:02:27,730
-I tested Sentinel with [5] families in Bangalore
-and [about 15] here in Frisco.
+00:01:37,410 --> 00:01:42,510
+and false alarms from a dog running past
+dropped from 27 to 0%.
 
 27
-00:02:27,730 --> 00:02:32,000
-Next, I'm reaching out to nursing homes across
-North Texas.
+00:01:42,910 --> 00:01:47,030
+Third, the alerts. Here's that night again,
+this time with Sentinel.
 
 28
-00:02:32,000 --> 00:02:36,040
+00:01:47,070 --> 00:01:52,290
+It asks first, with a 20-second countdown,
+nobody taps, so a Node.js server sends an
+
+29
+00:01:52,330 --> 00:01:56,150
+encrypted push alert to the family's phone,
+even with the app closed.
+
+30
+00:02:01,690 --> 00:02:06,070
+I kept the design simple on purpose, because
+if my grandpa can't understand that at
+
+31
+00:02:06,110 --> 00:02:08,330
+2 in the morning, it doesn't work.
+
+32
+00:02:08,730 --> 00:02:13,570
+One question in giant letters, and tap
+anywhere for I'm okay.
+
+33
+00:02:13,770 --> 00:02:17,630
+I tested Sentinel with five families in
+Bangalore, a city in India where I was born
+
+34
+00:02:17,670 --> 00:02:22,130
+and my grandparents and other family live,
+and about 15 here in Frisco,
+
+35
+00:02:22,170 --> 00:02:24,150
+Texas.
+
+36
+00:02:24,370 --> 00:02:29,010
+Next, I'm reaching out to nursing homes
+across North Texas to implement Sentinel.
+
+37
+00:02:30,350 --> 00:02:32,650
 When my grandpa fell, we found out in the
 morning.
 
-29
-00:02:36,040 --> 00:02:40,000
+38
+00:02:32,890 --> 00:02:35,450
 With Sentinel, we'd have known in under a
-minute.
+minute,
 
-30
-00:02:40,000 --> 00:02:43,586
-Fourteen million older Americans fall every
-year.
+39
+00:02:35,490 --> 00:02:38,290
+14 million older Americans fall every year.
 
-31
-00:02:43,586 --> 00:02:47,172
+40
+00:02:38,470 --> 00:02:40,510
 No family should have to find out in the
 morning.
 
-32
-00:02:47,172 --> 00:02:52,148
-Sentinel: just a spare phone, keeping watch over
-the people we love.
+41
+00:02:40,610 --> 00:02:44,810
+Sentinel, it's just a spare phone keeping
+watch over the people we love.
