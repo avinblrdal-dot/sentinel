@@ -9,13 +9,51 @@ breathing pauses, and detects falls. When it thinks someone fell, it asks
 "Did you fall?" and gives them 20 seconds to cancel; if they don't, it
 alerts their family's phones. No audio or images leave the room.
 
-Built for the 2026 Congressional App Challenge (TX-4).
+Built for the 2026 Congressional App Challenge (Texas District 4) by
+Avin Agrawal and Ishaan Thakur, Reedy High School, Frisco, Texas.
+
+**Demo video (3 min):** https://youtube.com/watch?v=SGVbIItC5PA
 
 > **Status:** reference implementation. Every result so far comes from a
-> physics simulator. Real-phone testing is
-> the next step.
+> physics simulator. Real-phone testing is the next step.
 >
 > **Not a medical device.** It can miss a fall, and it doesn't diagnose sleep apnea.
+
+## Why I built it
+
+My grandpa was staying with my family for a few weeks, and one night he fell
+in his room. The whole family was home, and nobody knew until the morning.
+Falls are the leading cause of injury death for Americans over 65, and the
+usual fix, a pendant with a help button, only works if someone is wearing it
+and can press it. Sentinel needs no camera, nothing to wear, and no new
+hardware, just an old phone that most families already have in a drawer.
+
+## My role
+
+- Came up with the idea after my grandpa's fall, and set the rules the app had
+  to follow: no camera, nothing to wear, and no new hardware.
+- Decided how it should feel for an older person: one question in giant
+  letters, the whole screen as the "I'm okay" button, and alerts that reach
+  family even with the app closed.
+- Tested it in my own room on my own devices, including breathing in front of
+  it, holding my breath, and reenacting falls, and retested after every fix.
+- Filmed and directed the demo video and checked every number in it against
+  the test results. Ishaan presented the neural network and the app walkthrough.
+
+## How it works
+
+| | |
+|---|---|
+| ![Breathing measured in millimeters](docs/video/figures/02-breathing-millimeters.png) | ![A fall in the Doppler speed](docs/video/figures/03-doppler-fall.png) |
+| **Breathing:** an 18–20 kHz chirp works like sonar and measures chest movement of a few millimeters from across the room. | **Falls:** a steady 21 kHz tone shifts pitch when anything moves (the Doppler effect), and a fall stands out. |
+| ![Dog false alarms falling to zero](docs/video/figures/09-dog-false-alarms.png) | ![The neural network](docs/video/figures/04-neural-network.png) |
+| **False alarms:** a dog running past set off 27% of alerts at first, then 3% with a scene-change check, then 0% with the neural network (simulation). | **Neural network:** a 1-D convolutional network trained in PyTorch, rewritten in TypeScript so it runs on the phone. |
+
+- **Signal processing:** Python with NumPy and SciPy, ported to TypeScript and
+  checked against the Python version to nine decimal places.
+- **Alerts:** a Node.js relay with encrypted Web Push, so alerts reach family
+  phones even when the page is closed, plus offline queueing and escalation.
+- **Tests:** 149 automated tests across Python, the web app, and the server.
 
 ## Quick start
 
@@ -91,8 +129,8 @@ the bugs the tests caught.
 
 | Suite | Count | What it checks |
 |---|---|---|
-| `python/tests` | 51 | DSP against simulator ground truth: range, phase-to-mm, breathing rate, pauses, Doppler speed, events, features (including scene change), model export, paced-breathing accuracy, audible-sound detection |
-| `web/test` | 46 | FFT vs. naive DFT; parity with Python at every stage; the streaming pipeline end to end on simulated audio; the relay offline queue; WAV/ZIP formats; room calibration; the automatic phone check |
+| `python/tests` | 55 | DSP against simulator ground truth: range, phase-to-mm, breathing rate, pauses, Doppler speed, events, features (including scene change), model export, paced-breathing accuracy, audible-sound detection |
+| `web/test` | 51 | FFT vs. naive DFT; parity with Python at every stage; the streaming pipeline end to end on simulated audio; the relay offline queue; WAV/ZIP formats; room calibration; the automatic phone check |
 | `server/test` | 43 | heartbeats, de-duplication, households, offline/online, acknowledgements, SSE, restart persistence, static files, path traversal, unanswered-alert escalation; Web Push encryption against the RFC 8291 example, VAPID signatures, the push-service allowlist, delivery and unsubscribe; night statistics, the CSV export, and morning summaries with the model stubbed out; the status dashboard, including that it never reveals a household |
 
 ## Common tasks
