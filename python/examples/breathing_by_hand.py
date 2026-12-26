@@ -1,4 +1,4 @@
-"""Study guide, unit 3: a simulated sleeper, then the same sleeper holding
+"""Worked example: a simulated sleeper, then the same sleeper holding
 their breath.
 
     cd python && ../.venv/bin/python examples/breathing_by_hand.py 9

@@ -1,4 +1,4 @@
-"""Study guide, unit 2: put one reflector in a simulated room and find it.
+"""Worked example: put one reflector in a simulated room and find it.
 
     cd python && ../.venv/bin/python examples/range_by_hand.py 1.5
 

@@ -65,7 +65,7 @@ directly from a short FFT.
 most people past middle age can't hear 18 kHz, so the people this is for
 won't hear it. Phone
 speakers fall off above about 20–21 kHz, which caps the top of the band.
-Teenagers may faintly hear 18 kHz. Test it on your team; if it's audible,
+Teenagers may faintly hear 18 kHz. Test it on a few people first; if it's audible,
 move the chirp up in `config/sentinel.json`.
 
 **Why the tone is snapped to a bin.** If the tone completes a whole number

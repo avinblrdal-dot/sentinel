@@ -14,8 +14,9 @@ Avin Agrawal and Ishaan Thakur, Reedy High School, Frisco, Texas.
 
 **Demo video (3 min):** https://youtube.com/watch?v=SGVbIItC5PA
 
-> **Status:** reference implementation. Every result so far comes from a
-> physics simulator. Real-phone testing is the next step.
+> **Status:** reference implementation. Every number below comes from a
+> physics simulator. I've run it on my own phones in my own room, but I
+> haven't measured accuracy on real phones yet. That is the next step.
 >
 > **Not a medical device.** It can miss a fall, and it doesn't diagnose sleep apnea.
 
