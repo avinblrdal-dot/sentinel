@@ -119,7 +119,7 @@ web/src/audio/            mic capture with processing off, wake lock, phone chec
 web/src/net/              relay client with offline queue, WAV, ZIP, IndexedDB
 web/src/ui/               sensor and family screens
 server/                   relay: heartbeats, events, SSE, offline watchdog, Web Push
-docs/                     DESIGN, DATA_PROTOCOL, SUBMISSION
+docs/                     DESIGN, DATA_PROTOCOL
 docs/video/               explainer animation, title/tools/end cards, captions
 ```
 
