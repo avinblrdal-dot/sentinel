@@ -13,3 +13,5 @@ data/
 .DS_Store
 footage/
 docs/video/stills/
+docs/video/resolve_build.log
+footage/inpoints.txt

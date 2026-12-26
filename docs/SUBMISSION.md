@@ -62,7 +62,7 @@ have the evidence ready (the recordings, the families' testimonials).
 | 06 | 0:37 | `three.png`. Voice-over. | *"Three technologies make it work."* |
 | 07 | 0:40 | `diagram.png`, then figure `01-sonar-range-profile.png`. Voice-over. | **Tech 1:** *"First, sonar. Like a bat, the phone plays a chirp from 18 to 20 kilohertz, over twenty times a second, and times every echo out to three meters."* |
 | 08 | 0:51 | **On camera** for the first sentence, then `code-chirp-0.png` dissolving to `code-chirp.png`. | **Tools:** *"Here's the code, in Python with NumPy and SciPy. Each sound wave is about two centimeters long, so tracking the echo's phase reveals a chest rising just millimeters."* |
-| 09 | 1:02 | **Demo 1:** the phone's screen recording in the outline on `demo-breathing.png`. Speed up the breath-hold 2× if needed (say so on screen). Voice-over. | *"That's me, across the room. The wave is my breathing. I hold my breath, and after ten seconds, Sentinel flags it."* |
+| 09 | 1:02 | **Demo 1:** `footage/demo1.mov`, the phone filming Sentinel running on the Mac beside the bed (from 2:22, "Resting" with the breathing wave), full frame. Voice-over. The take shows no breath hold, so the sentence about flagging one is cut from the edit. | *"That's me, across the room. The wave is my breathing."* |
 | 10 | 1:15 | `code-cnn-0.png` dissolving to `code-cnn.png`. Voice-over. | **Tech 2:** *"Second, a neural network. A steady 21 kilohertz tone shifts pitch when anything moves: the Doppler effect. A one-dimensional convolutional network with over ten thousand weights, trained in PyTorch on 579 simulated recordings, reads that shift to spot a fall."* |
 | 11 | 1:31 | `code-phone-0.png` dissolving to `code-phone.png`. Voice-over. | *"The same network, rewritten in TypeScript, runs right on the phone, tested to match the Python version, so the audio never leaves the room."* |
 | 12 | 1:40 | Figures `08-stress-test.png`, then `09-dog-false-alarms.png`. Voice-over. | **Honest numbers:** *"In simulation, it caught every slow fall, where a simpler model caught sixty-five percent, and false alarms from a dog running past dropped from twenty-seven percent to zero. [In my own recorded tests, Sentinel caught X of Y falls.]"* |
@@ -136,6 +136,31 @@ recorder), a stack of books, and a mattress or couch cushions on the floor.
 closes the video, so the last shot visibly pays off the first. "Under a
 minute" is the 20-second countdown plus push delivery; check that your Demo 2
 take really is under a minute before you say it.
+
+**Finished cut (Oct 26).** `footage/Sentinel-CAC-2026.mp4`, 2:59.2, 1080p30.
+The neural-network section is Ishaan Thakur's recording (`footage/IMG_9412`
+to `IMG_9424`), introduced with his name box, with the same figures and
+animations timed to his words. He also voices the "How the app works" tour
+(`IMG_9434`); to fit it, Avin's aside about Bangalore was cut from the globe
+section (the globe pin still says where he was born and that his grandparents
+live there). Ishaan's name is on the title and end cards.
+It was rendered from the recorded take without Resolve: the night of the fall
+told with stock footage, the CDC statistic over fall photos, the three
+technologies as diagrams, seven of the nine figures from `docs/video/figures/`
+shown as numbered, captioned figures where the narration states each result
+(the ROC curve is left out because the script never talks about it, and the
+network diagram is animated instead), the code as it looks in VS Code and the
+terminal, the codebase, the second fall from
+`IMG_7956` (red screen, then getting up), the countdown from the screen
+recording, the alert flow, an app tour, the globe, and the end card.
+Captions are burned into the video. `docs/video/captions.srt` is timed to the
+same cut, but YouTube captions are not needed on top of the burned-in ones.
+
+The night-of-the-fall clips are free stock footage from Pexels (videos 8860233,
+8526604 and 8860229); they are not grandpa. Pexels does not require credit. The fall photos are stock images found
+online; swap them for licensed or your own photos if you can (the watermarked
+Adobe Stock image is already left out). The render scripts are in
+`footage/render-src/`.
 
 **Editing.** DaVinci Resolve. Put everything in a `footage/` folder in this
 project: the row clips (`01.mov` … `17.mov`), `dresser.mov`, the recordings
